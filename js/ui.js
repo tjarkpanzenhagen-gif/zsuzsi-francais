@@ -1,0 +1,370 @@
+/* Zsuzsi – Oberflächenbausteine, Maskottchen, Übungsmotor */
+(function(){
+"use strict";
+const { el, esc, check, charDiff, speech, S } = window.NC;
+const NC = window.NC;
+
+/* ---------- Symbole ---------- */
+const P = {
+  home:"M3 10.5 12 3l9 7.5M5 9.5V20h5v-5h4v5h5V9.5",
+  book:"M4 4.5A2.5 2.5 0 0 1 6.5 2H20v16H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 1 6.5 18H20v4H6.5A2.5 2.5 0 0 1 4 19.5z",
+  grid:"M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  ear:"M8 20a3 3 0 0 0 3-3v-2a4 4 0 1 0-4-4M7 8a5 5 0 0 1 10 0c0 3-2 4-3 6",
+  text:"M5 5h14M5 10h14M5 15h9M5 20h6",
+  pen:"M4 20l4-1 10-10a2.1 2.1 0 0 0-3-3L5 16zM13 6l3 3",
+  chat:"M4 5h16v11H9l-5 4z",
+  chart:"M5 20V9M12 20V4M19 20v-7",
+  star:"M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L3.5 9.7l5.9-.9z",
+  flame:"M12 3c3 3.5 1 5 3 7 1.3 1.3 2 2.6 2 4a5 5 0 0 1-10 0c0-2 1-3.5 2.5-5 .3 1 .8 1.6 1.5 2 .2-3 .5-5.5 1-8z",
+  swap:"M4 8h13l-3-3M20 16H7l3 3",
+  repeat:"M4 10a6 6 0 0 1 6-6h8l-3-3M20 14a6 6 0 0 1-6 6H6l3 3",
+  settings:"M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 7.9 19.4l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 4 13.9H4a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 5.1 7.2L5 7.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H10a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z",
+  plus:"M12 5v14M5 12h14",
+  check:"M4 12.5 9.5 18 20 6",
+  x:"M6 6l12 12M18 6 6 18",
+  play:"M7 4.5 19 12 7 19.5z",
+  stop:"M6 6h12v12H6z",
+  mic:"M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3M5 11a7 7 0 0 0 14 0M12 18v3",
+  volume:"M4 9.5h3.5L12 5v14l-4.5-4.5H4zM16 9a4 4 0 0 1 0 6",
+  arrow:"M5 12h14M13 6l6 6-6 6",
+  back:"M19 12H5M11 6l-6 6 6 6",
+  bulb:"M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.5.4.8 1 .8 1.6V17h5.4v-1.5c0-.6.3-1.2.8-1.6A6 6 0 0 0 12 3",
+  list:"M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
+  info:"M12 8h.01M11 12h1v5h1M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18",
+  target:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 12h.01",
+  trash:"M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13M10 11v6M14 11v6"
+};
+function icon(name, size){
+  const s = size || 22;
+  return '<svg viewBox="0 0 24 24" width="'+s+'" height="'+s+'" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(P[name]||P.info)+'"/></svg>';
+}
+function iconEl(name, size){ const d=el("span"); d.innerHTML = icon(name,size); return d.firstChild; }
+
+/* ---------- Maskottchen: Zsuzsi, Cavalier King Charles Spaniel ---------- */
+const FUR="#c97b45", FUR_D="#ad6531", WHITE="#fbf7f2", WHITE_S="#e9dfd3", DARK="#43302a", TONGUE="#df8b8b";
+function mascotSVG(mood, size){
+  const s = size || 56;
+  const m = mood || "calm";
+  const eyes = (m === "happy" || m === "party")
+    ? '<path d="M20.4 31.6q3.6-4.2 7.2 0" stroke="'+DARK+'" stroke-width="2.5" fill="none" stroke-linecap="round"/>'
+      + '<path d="M36.4 31.6q3.6-4.2 7.2 0" stroke="'+DARK+'" stroke-width="2.5" fill="none" stroke-linecap="round"/>'
+    : (m === "sad")
+    ? '<circle cx="24" cy="32.6" r="3.5" fill="'+DARK+'"/><circle cx="40" cy="32.6" r="3.5" fill="'+DARK+'"/>'
+      + '<circle cx="25.2" cy="31.4" r="1.15" fill="#fff"/><circle cx="41.2" cy="31.4" r="1.15" fill="#fff"/>'
+      + '<path d="M19.6 26.6q3.2-2.4 6 -.4M44.4 26.6q-3.2-2.4-6-.4" stroke="'+DARK+'" stroke-width="1.5" fill="none" stroke-linecap="round" opacity=".75"/>'
+    : '<circle cx="24" cy="31.8" r="3.7" fill="'+DARK+'"/><circle cx="40" cy="31.8" r="3.7" fill="'+DARK+'"/>'
+      + '<circle cx="25.3" cy="30.5" r="1.25" fill="#fff"/><circle cx="41.3" cy="30.5" r="1.25" fill="#fff"/>'
+      + (m === "think" ? '<path d="M19.4 25.4q3.4-2.6 6.2-.6" stroke="'+DARK+'" stroke-width="1.5" fill="none" stroke-linecap="round" opacity=".8"/>' : "");
+  const mouth = (m === "sad")
+    ? '<path d="M32 40.8v2M27.4 44.4q4.6-2.8 9.2 0" stroke="'+DARK+'" stroke-width="1.35" fill="none" stroke-linecap="round"/>'
+    : '<path d="M32 40.6v2.1" stroke="'+DARK+'" stroke-width="1.35" stroke-linecap="round"/>'
+      + '<path d="M32 42.7q-2.6 2.2-5.2.2M32 42.7q2.6 2.2 5.2.2" stroke="'+DARK+'" stroke-width="1.35" fill="none" stroke-linecap="round"/>';
+  const tongue = (m === "happy" || m === "party")
+    ? '<path d="M30.2 44.4h3.6q0 2.6-1.8 2.6t-1.8-2.6z" fill="'+TONGUE+'"/>' : "";
+  const sparks = (m === "party")
+    ? '<g stroke="#b5801f" stroke-width="2" stroke-linecap="round" opacity=".9">'
+      + '<path d="M7 13l2.6 3.4M57 13l-2.6 3.4M5 26h3.4M55.6 26H59"/></g>' : "";
+  return '<svg viewBox="0 0 64 64" width="'+s+'" height="'+s+'" role="img" aria-label="Zsuzsi">'
+    + sparks
+    /* Ohren hinter dem Kopf */
+    + '<path d="M21 19c-10 2-16 13-13 24 2 8 10 11 14 5 3-5-2-9-3-15-1-6 2-11 2-14z" fill="'+FUR+'"/>'
+    + '<path d="M43 19c10 2 16 13 13 24-2 8-10 11-14 5-3-5 2-9 3-15 1-6-2-11-2-14z" fill="'+FUR+'"/>'
+    + '<path d="M13.6 31c-1.6 5-1.4 10 .4 14M50.4 31c1.6 5 1.4 10-.4 14" stroke="'+FUR_D+'" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".55"/>'
+    /* Kopf */
+    + '<ellipse cx="32" cy="31.4" rx="17.4" ry="16.2" fill="'+FUR+'"/>'
+    /* Blesse */
+    + '<path d="M32 13.6c-2.7 0-4.1 2.3-4.5 5.5-.5 3.9-1.1 6.8-1.1 9 0 3.5 2.5 6.2 5.6 6.2s5.6-2.7 5.6-6.2c0-2.2-.6-5.1-1.1-9-.4-3.2-1.8-5.5-4.5-5.5z" fill="'+WHITE+'"/>'
+    /* Blenheim-Fleck */
+    + '<ellipse cx="32" cy="14.2" rx="3.4" ry="2.4" fill="'+FUR_D+'"/>'
+    /* Schnauze */
+    + '<ellipse cx="32" cy="39.4" rx="11.6" ry="8.4" fill="'+WHITE+'"/>'
+    + '<path d="M22.4 43.6q9.6 5.4 19.2 0" stroke="'+WHITE_S+'" stroke-width="1.2" fill="none" opacity=".8"/>'
+    + eyes
+    /* Nase */
+    + '<path d="M32 34.4c-1.7 0-3 1.2-3 2.5 0 1.7 2 3 3 3.8 1-.8 3-2.1 3-3.8 0-1.3-1.3-2.5-3-2.5z" fill="'+DARK+'"/>'
+    + '<ellipse cx="30.8" cy="36.2" rx="0.7" ry="0.5" fill="#fff" opacity=".45"/>'
+    + mouth + tongue
+    /* Wangen */
+    + '<circle cx="20.6" cy="38.6" r="2.9" fill="#e59b8e" opacity=".42"/>'
+    + '<circle cx="43.4" cy="38.6" r="2.9" fill="#e59b8e" opacity=".42"/>'
+    + '</svg>';
+}
+function mascot(text, mood, size){
+  const w = el("div", { class:"mascot" });
+  const m = el("div"); m.innerHTML = mascotSVG(mood, size);
+  const b = el("div", { class:"bubble" });
+  b.innerHTML = text;
+  w.appendChild(m.firstChild); w.appendChild(b);
+  return w;
+}
+
+/* ---------- Bausteine ---------- */
+function card(kids, cls){ return el("div", { class:"card"+(cls?" "+cls:"") }, kids); }
+function h(level, text, cls){ return el("h"+level, { class:cls||null, text }); }
+function btn(label, opts){
+  opts = opts || {};
+  const b = el("button", { class:"btn"+(opts.cls?" "+opts.cls:""), type:"button", onclick:opts.onclick, disabled:opts.disabled||null,
+                           "aria-label": opts.aria || null });
+  if(opts.icon){ const i=el("span"); i.innerHTML = icon(opts.icon, opts.iconSize||18); b.appendChild(i.firstChild); }
+  if(label) b.appendChild(document.createTextNode(label));
+  return b;
+}
+function chip(text, kind){ return el("span", { class:"chip"+(kind?" "+kind:""), text }); }
+function lvlChip(l){ return chip(l, l==="A1"||l==="A2" ? "a" : (l==="B1" ? "b" : "p")); }
+function bar(pct, cls){
+  const w = el("div", { class:"bar"+(cls?" "+cls:"") });
+  w.appendChild(el("i", { style:"width:"+Math.round(Math.max(0,Math.min(1,pct))*100)+"%" }));
+  return w;
+}
+function ring(pct, size, label){
+  const s = size||34, r=(s-5)/2, c=2*Math.PI*r;
+  const off = c*(1-Math.max(0,Math.min(1,pct)));
+  const d = el("div");
+  d.innerHTML = '<svg class="ring" viewBox="0 0 '+s+' '+s+'" width="'+s+'" height="'+s+'" aria-hidden="true">'
+   +'<circle cx="'+s/2+'" cy="'+s/2+'" r="'+r+'" fill="none" stroke="var(--surface-2)" stroke-width="3.6"/>'
+   +'<circle cx="'+s/2+'" cy="'+s/2+'" r="'+r+'" fill="none" stroke="var(--accent)" stroke-width="3.6" stroke-linecap="round"'
+   +' stroke-dasharray="'+c.toFixed(1)+'" stroke-dashoffset="'+off.toFixed(1)+'" transform="rotate(-90 '+s/2+' '+s/2+')"/>'
+   +(label?'<text x="'+s/2+'" y="'+(s/2+3.4)+'" text-anchor="middle" font-size="'+(s*0.3)+'" fill="currentColor" font-weight="700">'+esc(label)+'</text>':'')
+   +'</svg>';
+  return d.firstChild;
+}
+function banner(text, kind, iconName){
+  const b = el("div", { class:"banner"+(kind?" "+kind:"") });
+  const i = el("span"); i.innerHTML = icon(iconName||"info", 17);
+  b.appendChild(i.firstChild);
+  b.appendChild(el("span", { html:text }));
+  return b;
+}
+function speakBtn(text, label){
+  const b = btn(label||"", { cls:"btn sm ghost", icon:"volume", aria:"Vorlesen", onclick:()=>speech.say(text) });
+  if(!speech.available()) b.style.display = "none";
+  return b;
+}
+let sheetOpen = null;
+function sheet(title, kids, opts){
+  closeSheet();
+  opts = opts || {};
+  const panel = el("div", { class:"panel" });
+  const head = el("div", { class:"row" }, [ el("h2", { text:title }), el("div", { class:"spacer" }),
+      btn("", { cls:"btn sm ghost", icon:"x", aria:"Schließen", onclick:closeSheet }) ]);
+  panel.appendChild(head);
+  (Array.isArray(kids)?kids:[kids]).forEach(k=>k&&panel.appendChild(k));
+  const back = el("div", { class:"sheet", onclick:(e)=>{ if(e.target===back) closeSheet(); } }, [panel]);
+  document.body.appendChild(back);
+  sheetOpen = back;
+  const esckey = (e)=>{ if(e.key==="Escape") closeSheet(); };
+  back._esc = esckey; document.addEventListener("keydown", esckey);
+  const f = panel.querySelector("input,textarea,button");
+  if(f && !opts.noFocus) setTimeout(()=>f.focus(), 40);
+  return back;
+}
+function closeSheet(){
+  if(sheetOpen){ document.removeEventListener("keydown", sheetOpen._esc); sheetOpen.remove(); sheetOpen = null; }
+}
+
+/* ---------- Akzent-Tastatur ---------- */
+const ACCENTS = ["é","è","ê","ë","à","â","î","ï","ô","ö","û","ù","ü","ç","œ","«","»"];
+function accentBar(input){
+  const w = el("div", { class:"accents" });
+  ACCENTS.forEach(ch=>{
+    w.appendChild(el("button", { type:"button", text:ch, onmousedown:(e)=>e.preventDefault(), onclick:()=>{
+      const s = input.selectionStart ?? input.value.length;
+      const e2 = input.selectionEnd ?? s;
+      input.value = input.value.slice(0,s) + ch + input.value.slice(e2);
+      input.focus();
+      input.selectionStart = input.selectionEnd = s + ch.length;
+    }}));
+  });
+  return w;
+}
+
+/* ---------- Frage darstellen ---------- */
+function renderQ(text){
+  const d = el("div", { class:"q" });
+  const parts = String(text).split("___");
+  parts.forEach((p,i)=>{
+    d.appendChild(document.createTextNode(p));
+    if(i < parts.length-1) d.appendChild(el("span", { class:"gap", html:"&nbsp;" }));
+  });
+  return d;
+}
+
+/* ---------- Übungsmotor ----------
+   items: [{type:"choice"|"fill"|"translate"|"transform"|"info", q, options, a, hint, why, skill, srsId, speak}]
+   opts:  {title, onDone(res), skill, autoNext}
+*/
+function Runner(host, items, opts){
+  opts = opts || {};
+  let i = 0, correct = 0, results = [];
+  const prog = el("div", { class:"progressline" });
+  const slot = el("div", { class:"stack" });
+  const wrap = el("div", { class:"stack" }, [prog, slot]);
+  host.innerHTML = ""; host.appendChild(wrap);
+
+  function drawProg(){
+    prog.innerHTML = "";
+    items.forEach((_,k)=>{
+      const cls = k<i ? (results[k] ? "done" : "wrong") : (k===i ? "now" : "");
+      prog.appendChild(el("i", { class:cls }));
+    });
+  }
+  function finish(){
+    const res = { correct, total: items.length, pct: items.length ? correct/items.length : 0 };
+    slot.innerHTML = "";
+    const good = res.pct >= .8, ok = res.pct >= .6;
+    slot.appendChild(card([
+      mascot(good ? "Das saß. <strong>"+correct+" von "+items.length+"</strong> richtig."
+             : ok ? "Solide: <strong>"+correct+" von "+items.length+"</strong>. Die wackeligen kommen bald wieder."
+             : "<strong>"+correct+" von "+items.length+"</strong>. Ich lege dir die schweren bald noch einmal vor.",
+             good ? "party" : (ok ? "happy" : "calm"), 58),
+      el("div", { class:"row", style:"margin-top:14px" }, [
+        btn("Fertig", { cls:"btn primary", onclick:()=>opts.onDone && opts.onDone(res) })
+      ])
+    ]));
+    if(opts.onDoneAuto) opts.onDoneAuto(res);
+  }
+  function next(){ i++; if(i >= items.length) finish(); else step(); }
+
+  function step(){
+    drawProg();
+    const it = items[i];
+    slot.innerHTML = "";
+    const box = card([], "fade");
+    slot.appendChild(box);
+
+    if(it.pre) box.appendChild(it.pre());
+    if(it.lead) box.appendChild(el("p", { class:"small muted", text:it.lead }));
+    box.appendChild(renderQ(it.q));
+
+    const after = el("div", { class:"stack", style:"margin-top:14px" });
+    box.appendChild(after);
+
+    let answered = false;
+    function judge(userText, forcedVerdict, chosenNode, nodes){
+      if(answered) return; answered = true;
+      const r = forcedVerdict ? { verdict:forcedVerdict, best:(it.a&&it.a[0])||"", note:"" }
+                              : check(userText, it.a, { strict: S.settings.strictAccents });
+      const good = r.verdict === "ok";
+      const part = NC.verdictPartial(r.verdict);
+      results[i] = good;
+      if(good) correct++;
+      if(it.skill || opts.skill) NC.logAnswer(it.skill || opts.skill, good);
+      if(it.srsId) NC.srs.grade(it.srsId, good ? (it.easy?5:4) : (part ? 3 : 0));
+      if(it.onAnswer) it.onAnswer(good, r, userText);
+
+      if(nodes){
+        nodes.forEach(n=>{ n.disabled = true;
+          const v = n.dataset.val;
+          if(NC.stripPunct(v).toLowerCase() === NC.stripPunct((it.a&&it.a[0])||"").toLowerCase()) n.classList.add("ok");
+          else if(n===chosenNode) n.classList.add("no");
+        });
+      }
+      after.innerHTML = "";
+      const vcls = good ? "ok" : (part ? "near" : "no");
+      const title = good ? "Richtig" : (r.verdict==="accent" ? "Fast – Akzente fehlen"
+                 : r.verdict==="case" ? "Fast – Groß- und Kleinschreibung"
+                 : r.verdict==="near" ? "Knapp daneben" : "Noch nicht");
+      const v = el("div", { class:"verdict "+vcls });
+      const vh = el("div", { class:"vh" }); vh.innerHTML = icon(good?"check":"x",17) + "<span>"+esc(title)+"</span>";
+      v.appendChild(vh);
+      if(!good){
+        if(userText && r.best && NC.stripPunct(userText) !== NC.stripPunct(r.best)){
+          const dd = el("div", { class:"small" });
+          dd.innerHTML = "Deine Eingabe: <span class=\"fr\">"+esc(userText)+"</span><br>Richtig: <span class=\"fr sol\">"+charDiff(NC.unify(userText), NC.unify(r.best))+"</span>";
+          v.appendChild(dd);
+        }else{
+          v.appendChild(el("div", { class:"sol fr", text:r.best }));
+        }
+        if(it.a && it.a.length>1) v.appendChild(el("div", { class:"tiny muted", text:"Auch richtig: "+it.a.slice(1).join(" · ") }));
+      }
+      if(r.note && !good) v.appendChild(el("div", { class:"tiny", text:r.note }));
+      if(it.why) v.appendChild(el("div", { class:"small", text:it.why }));
+      after.appendChild(v);
+      const row = el("div", { class:"row" });
+      const sol = (it.speak || r.best || "");
+      if(sol && speech.available()) row.appendChild(speakBtn(sol, "Anhören"));
+      row.appendChild(el("div", { class:"spacer" }));
+      const nb = btn(i === items.length-1 ? "Auswerten" : "Weiter", { cls:"btn primary", icon:"arrow", onclick:next });
+      row.appendChild(nb);
+      after.appendChild(row);
+      setTimeout(()=>nb.focus(), 30);
+      if(opts.onEach) opts.onEach(good, it);
+    }
+
+    if(it.type === "self"){
+      const ta = el("textarea", { placeholder: it.placeholder || "Deine Antwort auf Französisch", "aria-label":"Antwort" });
+      after.appendChild(ta);
+      after.appendChild(accentBar(ta));
+      const row = el("div", { class:"row" });
+      row.appendChild(el("div", { class:"spacer" }));
+      row.appendChild(btn("Mit der Musterantwort vergleichen", { cls:"btn primary", icon:"check", onclick:()=>{
+        if(answered) return;
+        after.innerHTML = "";
+        const model = el("div", { class:"verdict near" });
+        const mh = el("div", { class:"vh" }); mh.innerHTML = icon("bulb",17)+"<span>So könnte es aussehen</span>";
+        model.appendChild(mh);
+        (it.a||[]).forEach(a2 => model.appendChild(el("div", { class:"sol fr", text:a2 })));
+        if(it.why) model.appendChild(el("div", { class:"small", text:it.why }));
+        after.appendChild(model);
+        if(ta.value.trim()) after.appendChild(el("div", { class:"card flat" }, [
+          el("p", { class:"tiny muted", text:"Deine Antwort" }), el("p", { class:"fr", text:ta.value.trim() }) ]));
+        after.appendChild(el("p", { class:"small muted", text:"Wie nah war deine Antwort dran? Sei ehrlich, davon hängt ab, was ich dir wieder vorlege." }));
+        const g = el("div", { class:"row" });
+        [["Getroffen", 5],["Teilweise", 3],["Daneben", 0]].forEach(([lab, grade])=>{
+          g.appendChild(btn(lab, { cls:"btn"+(grade===5?" primary":""), onclick:()=>{
+            answered = true;
+            results[i] = grade >= 4;
+            if(grade >= 4) correct++;
+            if(it.skill || opts.skill) NC.logAnswer(it.skill || opts.skill, grade >= 4);
+            if(it.srsId) NC.srs.grade(it.srsId, grade);
+            if(it.onAnswer) it.onAnswer(grade >= 4, { verdict: grade>=4?"ok":"no" }, ta.value);
+            next();
+          }}));
+        });
+        after.appendChild(g);
+        if(it.speak && speech.available()) after.appendChild(el("div", { class:"row" }, [ speakBtn(it.speak, "Musterantwort anhören") ]));
+      }}));
+      after.appendChild(row);
+    }else if(it.type === "choice"){
+      const opts2 = el("div", { class:"opts" });
+      const nodes = [];
+      NC.shuffle(it.options).forEach((o, k)=>{
+        const b = el("button", { class:"opt", type:"button", dataset:{ val:o } });
+        b.innerHTML = '<span class="idx">'+String.fromCharCode(65+k)+'</span><span>'+esc(o)+'</span>';
+        b.addEventListener("click", ()=>{
+          const good = NC.stripPunct(o).toLowerCase() === NC.stripPunct(it.a[0]).toLowerCase()
+                     || it.a.some(x=>NC.stripPunct(x).toLowerCase()===NC.stripPunct(o).toLowerCase());
+          judge(o, good ? "ok" : "no", b, nodes);
+        });
+        nodes.push(b); opts2.appendChild(b);
+      });
+      after.appendChild(opts2);
+    }else{
+      const inp = el("input", { type:"text", autocomplete:"off", autocapitalize:"off", spellcheck:"false",
+                                placeholder: it.placeholder || "Deine Antwort auf Französisch", "aria-label":"Antwort" });
+      after.appendChild(inp);
+      after.appendChild(accentBar(inp));
+      const row = el("div", { class:"row" });
+      if(it.hint){
+        row.appendChild(btn("Tipp", { cls:"btn sm ghost", icon:"bulb", onclick:(e)=>{
+          e.currentTarget.replaceWith(el("span", { class:"chip s", text:it.hint }));
+        }}));
+      }
+      if(it.a && it.a.length){
+        row.appendChild(btn("Lösung zeigen", { cls:"btn sm ghost", onclick:()=>judge(inp.value, "no") }));
+      }
+      row.appendChild(el("div", { class:"spacer" }));
+      row.appendChild(btn("Prüfen", { cls:"btn primary", icon:"check", onclick:()=>judge(inp.value) }));
+      after.appendChild(row);
+      inp.addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); judge(inp.value); } });
+      setTimeout(()=>inp.focus(), 40);
+    }
+  }
+  if(!items.length){ slot.appendChild(card([ el("p",{text:"Hier ist gerade nichts zu tun."}) ])); }
+  else step();
+  return { get index(){ return i; } };
+}
+
+window.UI = { icon, iconEl, mascot, mascotSVG, card, h, btn, chip, lvlChip, bar, ring, banner,
+              speakBtn, sheet, closeSheet, accentBar, renderQ, Runner, ACCENTS };
+})();

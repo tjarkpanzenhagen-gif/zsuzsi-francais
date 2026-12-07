@@ -1,0 +1,554 @@
+/* Zsuzsi – Kern: Speicher, Wiederholungssystem, Antwortprüfung, Sprachausgabe, KI */
+(function(){
+"use strict";
+
+/* ---------- kleine Helfer ---------- */
+const $  = (s, r) => (r||document).querySelector(s);
+const $$ = (s, r) => Array.from((r||document).querySelectorAll(s));
+function el(tag, props, kids){
+  const n = document.createElement(tag);
+  if(props) for(const k in props){
+    const v = props[k];
+    if(v === null || v === undefined || v === false) continue;
+    if(k === "class") n.className = v;
+    else if(k === "text") n.textContent = v;
+    else if(k === "html") n.innerHTML = v;
+    else if(k.slice(0,2) === "on") n.addEventListener(k.slice(2), v);
+    else if(k === "dataset") for(const d in v) n.dataset[d] = v[d];
+    else n.setAttribute(k, v === true ? "" : v);
+  }
+  if(kids) (Array.isArray(kids)?kids:[kids]).forEach(c=>{
+    if(c === null || c === undefined || c === false) return;
+    n.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+  });
+  return n;
+}
+function esc(s){ return String(s===null||s===undefined?"":s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+function shuffle(a){ const r=a.slice(); for(let i=r.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [r[i],r[j]]=[r[j],r[i]]; } return r; }
+function sample(a,n){ return shuffle(a).slice(0,n); }
+function pick(a){ return a[Math.floor(Math.random()*a.length)]; }
+function today(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function dayKey(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function addDays(key, n){ const [y,m,d]=key.split("-").map(Number); const dt=new Date(y,m-1,d); dt.setDate(dt.getDate()+n); return dayKey(dt); }
+function daysBetween(a,b){ const pa=a.split("-").map(Number), pb=b.split("-").map(Number);
+  return Math.round((Date.UTC(pb[0],pb[1]-1,pb[2]) - Date.UTC(pa[0],pa[1]-1,pa[2]))/86400000); }
+function deDate(key){ const [y,m,d]=key.split("-"); return d+"."+m+"."+y; }
+function plural(n, one, many){ return n===1?one:many; }
+
+/* ---------- Speicher ---------- */
+const KEY = "zsuzsi.v1";
+const DEFAULTS = () => ({
+  v: 1,
+  created: today(),
+  profile: { name:"", level:"A2", target:"B1", goals:[], dailyMin:30, reminder:"20:00",
+             startDate: today(), examDate:"", placed:false, placement:null },
+  settings: { theme:"auto", strictAccents:true, autoSpeak:true, notify:false, showSuggestions:true },
+  srs: {},
+  skills: {},            /* skill -> {hits:[{d,ok}], xp} */
+  grammar: {},           /* lessonId -> {attempts, correct, mastery, last, done} */
+  texts: {}, listening: {}, roleplays: {}, writing: {},
+  own: [],               /* eigene Vokabeln */
+  streak: { current:0, best:0, last:"", days:{} },
+  plan: null,            /* {date, blocks:[...]} */
+  seenTips: [],
+  stats: { answers:0, correct:0, minutes:0, sessions:0 }
+});
+const S = DEFAULTS();           /* feste Referenz: alle Module zeigen auf dasselbe Objekt */
+let storageOK = true;
+function fill(target, src){
+  Object.keys(target).forEach(k => { delete target[k]; });
+  Object.keys(src).forEach(k => { target[k] = src[k]; });
+  return target;
+}
+function load(){
+  try{
+    const raw = localStorage.getItem(KEY);
+    if(raw){
+      const p = JSON.parse(raw);
+      const merged = Object.assign(DEFAULTS(), p);
+      merged.profile  = Object.assign(DEFAULTS().profile, p.profile||{});
+      merged.settings = Object.assign(DEFAULTS().settings, p.settings||{});
+      merged.streak   = Object.assign(DEFAULTS().streak, p.streak||{});
+      merged.stats    = Object.assign(DEFAULTS().stats, p.stats||{});
+      merged.writing  = Object.assign({ count:0, done:{} }, p.writing||{});
+      fill(S, merged);
+    }
+  }catch(e){ storageOK = false; }
+}
+let saveTimer = null;
+function save(){
+  if(saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(()=>{ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ storageOK = false; } }, 180);
+}
+function saveNow(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ storageOK = false; } }
+function reset(){ try{ localStorage.removeItem(KEY); }catch(e){} fill(S, DEFAULTS()); }
+
+/* ---------- Textvergleich ---------- */
+const MAP = {"œ":"oe","Œ":"OE","æ":"ae","Æ":"AE"};
+function unify(s){
+  return String(s===null||s===undefined?"":s)
+    .replace(/[‘’ʼ´`]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/[œŒæÆ]/g, c=>MAP[c])
+    .replace(/ | | /g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+function stripPunct(s){ return unify(s).replace(/[.,;:!?«»"()\[\]]/g, "").replace(/\s+/g," ").trim(); }
+function deacc(s){ return stripPunct(s).normalize("NFD").replace(/[̀-ͯ]/g, ""); }
+function lev(a,b){
+  const m=a.length, n=b.length;
+  if(!m) return n; if(!n) return m;
+  let prev = new Array(n+1), cur = new Array(n+1);
+  for(let j=0;j<=n;j++) prev[j]=j;
+  for(let i=1;i<=m;i++){
+    cur[0]=i;
+    for(let j=1;j<=n;j++){
+      cur[j] = Math.min(prev[j]+1, cur[j-1]+1, prev[j-1] + (a[i-1]===b[j-1]?0:1));
+    }
+    const t=prev; prev=cur; cur=t;
+  }
+  return prev[n];
+}
+/* Buchstabengenauer Vergleich für die Rückmeldung */
+function charDiff(user, right){
+  const a=[...user], b=[...right];
+  const m=a.length, n=b.length;
+  const d = Array.from({length:m+1}, ()=> new Array(n+1).fill(0));
+  for(let i=0;i<=m;i++) d[i][0]=i;
+  for(let j=0;j<=n;j++) d[0][j]=j;
+  for(let i=1;i<=m;i++) for(let j=1;j<=n;j++)
+    d[i][j] = a[i-1]===b[j-1] ? d[i-1][j-1] : 1+Math.min(d[i-1][j], d[i][j-1], d[i-1][j-1]);
+  let i=m, j=n, out=[];
+  while(i>0 || j>0){
+    if(i>0 && j>0 && a[i-1]===b[j-1]){ out.push(["=", b[j-1]]); i--; j--; }
+    else if(i>0 && j>0 && d[i][j]===d[i-1][j-1]+1){ out.push(["x", b[j-1]]); i--; j--; }
+    else if(j>0 && d[i][j]===d[i][j-1]+1){ out.push(["+", b[j-1]]); j--; }
+    else { out.push(["-", a[i-1]]); i--; }
+  }
+  out.reverse();
+  let html="";
+  for(const [t,c] of out){
+    if(t==="=") html += esc(c);
+    else if(t==="-") continue;
+    else html += '<mark class="d">'+esc(c)+"</mark>";
+  }
+  return html;
+}
+/* verdict: ok | accent | case | near | no */
+function check(userRaw, accepted, opts){
+  opts = opts || {};
+  const strict = opts.strict !== false;
+  const user = unify(userRaw);
+  const list = (Array.isArray(accepted)?accepted:[accepted]).map(unify).filter(Boolean);
+  if(!list.length) return { verdict:"no", best:"", note:"" };
+  if(!user) return { verdict:"no", best:list[0], note:"Keine Eingabe." };
+
+  let best = list[0], bestScore = 1e9, bestKind = "no";
+  for(const r of list){
+    if(stripPunct(user) === stripPunct(r)) return { verdict:"ok", best:r, note:"" };
+  }
+  for(const r of list){
+    const u=stripPunct(user), g=stripPunct(r);
+    if(u.toLowerCase() === g.toLowerCase()){ if(bestKind!=="case"){ bestKind="case"; best=r; bestScore=0; } }
+  }
+  if(bestKind === "case") return { verdict: strict?"case":"ok", best, note:"Groß- und Kleinschreibung stimmt noch nicht." };
+  for(const r of list){
+    if(deacc(user).toLowerCase() === deacc(r).toLowerCase()){ bestKind="accent"; best=r; bestScore=0; }
+  }
+  if(bestKind === "accent") return { verdict: strict?"accent":"ok", best, note:"Die Buchstaben stimmen, die Akzente noch nicht." };
+  for(const r of list){
+    const dist = lev(deacc(user).toLowerCase(), deacc(r).toLowerCase());
+    if(dist < bestScore){ bestScore = dist; best = r; }
+  }
+  const len = Math.max(4, deacc(best).length);
+  if(bestScore <= Math.max(1, Math.round(len*0.18))) return { verdict:"near", best, note:"Knapp daneben." };
+  return { verdict:"no", best, note:"" };
+}
+function verdictOK(v){ return v==="ok"; }
+function verdictPartial(v){ return v==="accent"||v==="case"||v==="near"; }
+
+/* ---------- Wiederholungssystem (SM-2, vereinfacht) ---------- */
+const srs = {
+  get(id){ return S.srs[id] || null; },
+  ensure(id){
+    if(!S.srs[id]) S.srs[id] = { e:2.4, i:0, due:today(), reps:0, lapses:0, seen:0, last:"" };
+    return S.srs[id];
+  },
+  /* g: 0 = wusste ich nicht, 3 = schwer, 4 = richtig, 5 = leicht */
+  grade(id, g){
+    const c = srs.ensure(id);
+    c.seen++; c.last = today();
+    if(g < 3){
+      c.reps = 0; c.i = 0; c.lapses++;
+      c.e = clamp(c.e - 0.22, 1.3, 2.9);
+      c.due = today();
+    }else{
+      c.reps++;
+      c.e = clamp(c.e + (0.1 - (5-g)*(0.08 + (5-g)*0.02)), 1.3, 2.9);
+      if(c.reps === 1) c.i = g===5 ? 2 : 1;
+      else if(c.reps === 2) c.i = g===5 ? 6 : 3;
+      else c.i = Math.max(1, Math.round(c.i * c.e));
+      if(g === 3) c.i = Math.max(1, Math.round(c.i * 0.6));
+      c.due = addDays(today(), c.i);
+    }
+    save();
+    return c;
+  },
+  isDue(id){ const c = S.srs[id]; return !c ? false : daysBetween(c.due, today()) >= 0; },
+  isNew(id){ return !S.srs[id]; },
+  dueIds(ids){ return ids.filter(id => srs.isDue(id)); },
+  newIds(ids){ return ids.filter(id => srs.isNew(id)); },
+  known(ids, minInterval){ return ids.filter(id => { const c=S.srs[id]; return c && c.i >= (minInterval||7); }); },
+  hardest(ids, n){
+    const scored = ids.map(id => S.srs[id] ? {id, c:S.srs[id]} : null).filter(Boolean)
+      .filter(o => o.c.lapses > 0 || o.c.e < 2.2)
+      .sort((a,b) => (b.c.lapses - a.c.lapses) || (a.c.e - b.c.e));
+    return scored.slice(0, n||20).map(o => o.id);
+  }
+};
+
+/* ---------- Kompetenzen ---------- */
+const SKILLS = ["Wortschatz","Grammatik","Hören","Lesen","Schreiben","Sprechen"];
+function logAnswer(skill, ok){
+  if(!S.skills[skill]) S.skills[skill] = { hits:[], xp:0 };
+  const s = S.skills[skill];
+  s.hits.push(ok?1:0);
+  if(s.hits.length > 120) s.hits = s.hits.slice(-120);
+  s.xp += ok ? 3 : 1;
+  S.stats.answers++; if(ok) S.stats.correct++;
+  save();
+}
+function accuracy(skill){
+  const s = S.skills[skill];
+  if(!s || !s.hits.length) return null;
+  const h = s.hits.slice(-50);
+  return h.reduce((a,b)=>a+b,0) / h.length;
+}
+function coverage(skill){
+  const D = window.DATA;
+  switch(skill){
+    case "Wortschatz": { const all = D.vocab.map(v=>v.id); return clamp(srs.known(all,7).length / 700, 0, 1); }
+    case "Grammatik":  { const done = D.grammar.filter(g => (S.grammar[g.id]||{}).mastery >= .75).length; return clamp(done/22, 0, 1); }
+    case "Hören":      { const done = Object.values(S.listening).filter(x=>x.done).length; return clamp(done/14, 0, 1); }
+    case "Lesen":      { const done = Object.values(S.texts).filter(x=>x.done).length; return clamp(done/12, 0, 1); }
+    case "Schreiben":  { return clamp((S.writing.count||0)/60, 0, 1); }
+    case "Sprechen":   { const done = Object.values(S.roleplays).filter(x=>x.done).length; return clamp(done/10, 0, 1); }
+  }
+  return 0;
+}
+/* 0..100 – halb Treffsicherheit, halb Abdeckung */
+function skillScore(skill){
+  const a = accuracy(skill);
+  const c = coverage(skill);
+  if(a === null) return Math.round(c*100*0.5);
+  return Math.round((a*0.45 + c*0.55) * 100);
+}
+function weakestSkills(n){
+  return SKILLS.map(s => ({ s, v: skillScore(s) })).sort((a,b)=>a.v-b.v).slice(0, n||2).map(o=>o.s);
+}
+function overallLevel(){
+  const sc = SKILLS.map(skillScore);
+  const avg = sc.reduce((a,b)=>a+b,0)/sc.length;
+  const pl = S.profile.placement;
+  const base = pl ? pl.levelValue : 2.0;   /* A1=1, A2=2, B1=3, B2=4 */
+  const v = clamp(base + avg/100 * 1.5, 1, 4.4);
+  return v;
+}
+function levelLabel(v){
+  if(v < 1.7) return "A1";
+  if(v < 2.5) return "A2";
+  if(v < 3.0) return "A2+";
+  if(v < 3.6) return "B1";
+  if(v < 4.1) return "B1+";
+  return "B2";
+}
+
+/* ---------- Streak ---------- */
+function touchDay(minutes){
+  const t = today();
+  const st = S.streak;
+  st.days[t] = (st.days[t] || 0) + (minutes || 0);
+  if(st.last !== t){
+    if(st.last && daysBetween(st.last, t) === 1) st.current++;
+    else st.current = 1;
+    st.last = t;
+    st.best = Math.max(st.best, st.current);
+    S.stats.sessions++;
+  }
+  S.stats.minutes += (minutes || 0);
+  save();
+}
+function streakAlive(){
+  const st = S.streak;
+  if(!st.last) return false;
+  const d = daysBetween(st.last, today());
+  return d <= 1;
+}
+function currentStreak(){ return streakAlive() ? S.streak.current : 0; }
+function minutesToday(){ return Math.round(S.streak.days[today()] || 0); }
+
+/* ---------- Sprachausgabe ---------- */
+const speech = {
+  claudeTTS: null, ready:false, voices:[], frVoice:null, speaking:false, onstate:null,
+  async init(){
+    try{
+      if(window.claude && window.claude.use){
+        const t = await window.claude.use("tts");
+        if(t){ speech.claudeTTS = t; if(t.onState) t.onState(({state})=>{ speech.speaking = state==="speaking"; speech.onstate && speech.onstate(speech.speaking); }); }
+      }
+    }catch(e){}
+    try{
+      if(window.speechSynthesis){
+        const load = ()=>{ speech.voices = window.speechSynthesis.getVoices()||[];
+          speech.frVoice = speech.voices.find(v=>/^fr/i.test(v.lang)) || null; };
+        load(); window.speechSynthesis.onvoiceschanged = load;
+      }
+    }catch(e){}
+    speech.ready = true;
+  },
+  available(){ return !!(speech.claudeTTS || (window.speechSynthesis && speech.frVoice)); },
+  async say(text, opts){
+    opts = opts || {};
+    const txt = String(text||"").slice(0, 1900);
+    if(!txt) return;
+    speech.stop();
+    if(speech.claudeTTS){
+      try{
+        speech.speaking = true; speech.onstate && speech.onstate(true);
+        await speech.claudeTTS.speak(txt, { language:"fr", rate: opts.rate || 1 });
+        speech.speaking = false; speech.onstate && speech.onstate(false);
+        return;
+      }catch(e){ speech.speaking = false; speech.onstate && speech.onstate(false); }
+    }
+    try{
+      if(window.speechSynthesis){
+        const u = new SpeechSynthesisUtterance(txt);
+        u.lang = "fr-FR"; u.rate = opts.rate || 0.95;
+        if(speech.frVoice) u.voice = speech.frVoice;
+        u.onstart = ()=>{ speech.speaking = true; speech.onstate && speech.onstate(true); };
+        u.onend = u.onerror = ()=>{ speech.speaking = false; speech.onstate && speech.onstate(false); };
+        window.speechSynthesis.speak(u);
+      }
+    }catch(e){}
+  },
+  async sayLines(lines){
+    if(speech.claudeTTS && speech.claudeTTS.speak){
+      try{
+        speech.speaking = true; speech.onstate && speech.onstate(true);
+        await speech.claudeTTS.speak(lines.map(l=>({ text:l.text, voice:l.voice, language:"fr" })));
+        speech.speaking = false; speech.onstate && speech.onstate(false);
+        return;
+      }catch(e){ speech.speaking=false; speech.onstate && speech.onstate(false); }
+    }
+    for(const l of lines){ await new Promise(res=>{ speech.say(l.text).then(res); setTimeout(res, Math.max(1500, l.text.length*75)); }); }
+  },
+  stop(){
+    try{ speech.claudeTTS && speech.claudeTTS.stop && speech.claudeTTS.stop(); }catch(e){}
+    try{ window.speechSynthesis && window.speechSynthesis.cancel(); }catch(e){}
+    speech.speaking = false; speech.onstate && speech.onstate(false);
+  }
+};
+
+/* ---------- Diktat (Mikrofon) ---------- */
+const dict = {
+  api:null, active:false,
+  async init(){
+    try{ if(window.claude && window.claude.use){ dict.api = await window.claude.use("dictation"); } }catch(e){}
+  },
+  available(){ return !!dict.api; },
+  async start(onPartial, onFinal, onState){
+    if(!dict.api) return false;
+    try{
+      dict.api.onPartial && dict.api.onPartial(({text})=>onPartial && onPartial(text));
+      dict.api.onFinal   && dict.api.onFinal(({text})=>onFinal && onFinal(text));
+      dict.api.onState   && dict.api.onState(({state})=>{ dict.active = state==="listening"; onState && onState(dict.active); });
+      await dict.api.start();
+      return true;
+    }catch(e){ return false; }
+  },
+  async stop(){ try{ dict.api && await dict.api.stop(); }catch(e){} dict.active=false; }
+};
+
+/* ---------- KI-Gesprächspartner ---------- */
+const ai = {
+  fn:null, blocked:false,
+  async init(){
+    try{ if(window.claude && window.claude.use){ ai.fn = await window.claude.use("sample"); } }catch(e){}
+  },
+  available(){ return !!ai.fn && !ai.blocked; },
+  async ask(messages, opts){
+    if(!ai.available()) throw new Error("offline");
+    try{
+      const r = await ai.fn(messages, Object.assign({ modelTier:"quick", cache:false }, opts||{}));
+      return (r && r.text) ? r.text : "";
+    }catch(e){
+      if(e && (e.code === "not_granted" || e.code === "policy_refusal")) ai.blocked = true;
+      throw e;
+    }
+  }
+};
+
+/* ---------- Erinnerung ---------- */
+const remind = {
+  timer:null,
+  async enable(){
+    try{
+      if(!("Notification" in window)) return "unsupported";
+      let p = Notification.permission;
+      if(p === "default") p = await Notification.requestPermission();
+      if(p !== "granted") return "denied";
+      S.settings.notify = true; save();
+      remind.schedule();
+      return "ok";
+    }catch(e){ return "unsupported"; }
+  },
+  disable(){ S.settings.notify = false; save(); if(remind.timer) clearTimeout(remind.timer); },
+  schedule(){
+    if(remind.timer) clearTimeout(remind.timer);
+    if(!S.settings.notify) return;
+    const [h,m] = (S.profile.reminder||"20:00").split(":").map(Number);
+    const now = new Date();
+    const t = new Date(); t.setHours(h, m, 0, 0);
+    if(t <= now) t.setDate(t.getDate()+1);
+    const ms = Math.min(t - now, 2147483000);
+    remind.timer = setTimeout(()=>{
+      try{
+        if(minutesToday() < 1) new Notification("Zsuzsi", { body:"Deine Einheit Französisch wartet. 15 Minuten reichen schon." });
+      }catch(e){}
+      remind.schedule();
+    }, ms);
+  }
+};
+
+/* ---------- Tagesplan ---------- */
+const BLOCK_DEFS = {
+  review:   { mode:"vokabeln", arg:"due",   label:"Wiederholen",        skill:"Wortschatz", icon:"repeat" },
+  newvocab: { mode:"vokabeln", arg:"new",   label:"Neue Wörter",        skill:"Wortschatz", icon:"book" },
+  hard:     { mode:"vokabeln", arg:"hard",  label:"Schwere Wörter",     skill:"Wortschatz", icon:"flame" },
+  grammar:  { mode:"grammatik",arg:"next",  label:"Grammatik",          skill:"Grammatik",  icon:"grid" },
+  conj:     { mode:"konjugation",arg:"mix", label:"Konjugation",        skill:"Grammatik",  icon:"swap" },
+  listen:   { mode:"hoeren",   arg:"next",  label:"Hörverstehen",       skill:"Hören",      icon:"ear" },
+  read:     { mode:"lesen",    arg:"next",  label:"Leseverstehen",      skill:"Lesen",      icon:"text" },
+  write:    { mode:"schreiben",arg:"next",  label:"Schreibtraining",    skill:"Schreiben",  icon:"pen" },
+  speak:    { mode:"sprechen", arg:"next",  label:"Sprechen",           skill:"Sprechen",   icon:"chat" },
+  tip:      { mode:"tipps",    arg:"daily", label:"Zsuzsis Tipp",     skill:"Wortschatz", icon:"star" }
+};
+function buildPlan(force){
+  const t = today();
+  if(!force && S.plan && S.plan.date === t) return S.plan;
+  const mins = S.profile.dailyMin || 30;
+  const dueCount = srs.dueIds(allVocabIds()).length;
+  const COST = { review:0, grammar:10, conj:6, listen:8, read:9, write:8, speak:9, newvocab:7, hard:5, tip:3 };
+  const blocks = [];
+  let left = mins;
+  let vocabBlocks = 0;
+
+  /* 1. Fälliges zuerst, aber nie mehr als 40 Prozent des Tages */
+  if(dueCount > 0){
+    const m = clamp(Math.ceil(dueCount * 0.22), 3, Math.round(mins * 0.4));
+    blocks.push({ k:"review", min:m, n:Math.min(dueCount, Math.round(m*4.5)), done:false });
+    left -= m; vocabBlocks++;
+  }
+
+  /* 2. Die schwächsten Kompetenzen zuerst, Wortschatz hier noch heraus */
+  const map = { Hören:"listen", Lesen:"read", Schreiben:"write", Sprechen:"speak" };
+  const weak = weakestSkills(6);
+  const queue = [];
+  weak.forEach(sk=>{
+    if(sk === "Grammatik") queue.push(Math.random() < 0.7 ? "grammar" : "conj");
+    else if(map[sk]) queue.push(map[sk]);
+  });
+  /* Grammatik gehört immer in die Woche: wenn sie nicht unter den Schwächsten ist, hinten anhängen */
+  if(!queue.includes("grammar") && !queue.includes("conj")) queue.push("grammar");
+
+  /* 3. Neue Wörter fest einplanen, aber nicht an den Anfang: erst etwas anderes */
+  const order = queue.slice(0, 1).concat(["newvocab"], queue.slice(1));
+
+  for(const k of order){
+    if(left < 4) break;
+    if((k === "newvocab" || k === "hard") && vocabBlocks >= 2) continue;
+    const m = Math.min(COST[k] || 7, left);
+    if(m < 4) continue;
+    blocks.push({ k, min:m, n: k === "newvocab" ? Math.round(m*1.6) : 1, done:false });
+    left -= m;
+    if(k === "newvocab" || k === "hard") vocabBlocks++;
+  }
+
+  /* 4. Problemwörter nur, wenn danach noch Zeit ist */
+  const hardCount = srs.hardest(allVocabIds(), 30).length;
+  if(hardCount >= 8 && left >= 5 && vocabBlocks < 3){
+    blocks.push({ k:"hard", min:5, n:10, done:false });
+    left -= 5;
+  }
+  if(left >= 3) blocks.push({ k:"tip", min:3, n:3, done:false });
+
+  S.plan = { date:t, blocks, goalMin:mins };
+  save();
+  return S.plan;
+}
+function planProgress(){
+  const p = S.plan;
+  if(!p) return 0;
+  const tot = p.blocks.reduce((a,b)=>a+b.min, 0) || 1;
+  const d = p.blocks.filter(b=>b.done).reduce((a,b)=>a+b.min, 0);
+  return clamp(d/tot, 0, 1);
+}
+function finishBlock(k){
+  const p = S.plan; if(!p) return;
+  const b = p.blocks.find(x => x.k === k && !x.done);
+  if(b){ b.done = true; touchDay(b.min); save(); }
+}
+
+/* ---------- Datenzugriff ---------- */
+function allVocabIds(){ return window.DATA.vocab.map(v=>v.id).concat(S.own.map(o=>o.id)); }
+function vocabById(id){ return window.DATA.vocabIndex[id] || S.own.find(o=>o.id===id) || null; }
+function levelRank(l){ return { A1:1, A2:2, B1:3, B2:4 }[l] || 2; }
+function userRank(){ return Math.ceil(overallLevel()); }
+
+/* ---------- Zielbild ---------- */
+const GOAL = {
+  Wortschatz: { label:"Wörter sicher im Kopf", target:700, unit:"Wörter",
+                get(){ return srs.known(allVocabIds(), 7).length; } },
+  Grammatik:  { label:"Grammatikthemen gemeistert", target:22, unit:"Lektionen",
+                get(){ return window.DATA.grammar.filter(g => (S.grammar[g.id]||{}).mastery >= .75).length; } },
+  Hören:      { label:"Hörtexte verstanden", target:14, unit:"Dialoge",
+                get(){ return Object.values(S.listening).filter(x=>x.done).length; } },
+  Lesen:      { label:"Lesetexte bearbeitet", target:12, unit:"Texte",
+                get(){ return Object.values(S.texts).filter(x=>x.done).length; } },
+  Schreiben:  { label:"Schreibaufgaben geschrieben", target:60, unit:"Aufgaben",
+                get(){ return S.writing.count || 0; } },
+  Sprechen:   { label:"Gespräche geführt", target:10, unit:"Rollenspiele",
+                get(){ return Object.values(S.roleplays).filter(x=>x.done).length; } }
+};
+function goalProgress(){
+  let have=0, need=0;
+  const rows = SKILLS.map(s=>{
+    const g = GOAL[s]; const v = Math.min(g.get(), g.target);
+    have += v/g.target; need += 1;
+    return { skill:s, label:g.label, unit:g.unit, have:g.get(), target:g.target, pct: clamp(v/g.target,0,1) };
+  });
+  return { rows, pct: clamp(have/need, 0, 1) };
+}
+function etaDays(){
+  const gp = goalProgress();
+  const remaining = 1 - gp.pct;
+  if(remaining <= 0) return 0;
+  const days = Object.keys(S.streak.days).length || 1;
+  const perDay = gp.pct / Math.max(days, 1);
+  if(perDay <= 0.0005) return null;
+  return Math.ceil(remaining / perDay);
+}
+
+window.NC = {
+  $, $$, el, esc, clamp, shuffle, sample, pick, today, addDays, daysBetween, deDate, plural,
+  get S(){ return S; }, load, save, saveNow, reset, get storageOK(){ return storageOK; },
+  unify, stripPunct, deacc, lev, check, charDiff, verdictOK, verdictPartial,
+  srs, SKILLS, logAnswer, accuracy, coverage, skillScore, weakestSkills, overallLevel, levelLabel,
+  touchDay, currentStreak, minutesToday, streakAlive,
+  speech, dict, ai, remind,
+  BLOCK_DEFS, buildPlan, planProgress, finishBlock,
+  allVocabIds, vocabById, levelRank, userRank, GOAL, goalProgress, etaDays
+};
+})();
