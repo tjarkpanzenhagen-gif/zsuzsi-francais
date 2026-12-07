@@ -1,0 +1,26 @@
+{
+  "name": "Zsuzsi – Französisch bis zum Studium",
+  "short_name": "Zsuzsi",
+  "description": "Französisch von A2 zu sicherem B1: Vokabeln, Grammatik, Hören, Lesen, Schreiben und Sprechen – mit Tagesplan, Wiederholungssystem und Fortschritt.",
+  "lang": "de",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "id": "zsuzsi-francais",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#f7f2ea",
+  "theme_color": "#f7f2ea",
+  "categories": ["education"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Heutige Einheit", "short_name": "Heute", "url": "./#start", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Vokabeln üben", "short_name": "Vokabeln", "url": "./#vokabeln", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Sprechen", "short_name": "Sprechen", "url": "./#sprechen", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

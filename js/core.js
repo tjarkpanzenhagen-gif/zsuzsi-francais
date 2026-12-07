@@ -79,9 +79,9 @@ function load(){
 let saveTimer = null;
 function save(){
   if(saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(()=>{ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ storageOK = false; } }, 180);
+  saveTimer = setTimeout(()=>{ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ storageOK = false; } try{ remind.sync(); }catch(e){} }, 180);
 }
-function saveNow(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ storageOK = false; } }
+function saveNow(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ storageOK = false; } try{ remind.sync(); }catch(e){} }
 function reset(){ try{ localStorage.removeItem(KEY); }catch(e){} fill(S, DEFAULTS()); }
 
 /* ---------- Textvergleich ---------- */
@@ -392,33 +392,122 @@ const ai = {
 
 /* ---------- Erinnerung ---------- */
 const remind = {
-  timer:null,
+  timer: null,
+  lastSync: 0,
+
+  supported(){ return typeof Notification !== "undefined"; },
+  granted(){ return remind.supported() && Notification.permission === "granted"; },
+
+  reg(){
+    if(typeof navigator === "undefined" || !navigator.serviceWorker) return null;
+    return window.__swReg || navigator.serviceWorker.controller ? (window.__swReg || null) : null;
+  },
+
+  /* Zustand in den Service Worker spiegeln, damit er auch ohne offenen Tab erinnern kann */
+  async sync(force){
+    const now = Date.now();
+    if(!force && now - remind.lastSync < 20000) return;
+    remind.lastSync = now;
+    try{
+      if(!navigator.serviceWorker) return;
+      const reg = window.__swReg || await navigator.serviceWorker.ready;
+      if(!reg || !reg.active) return;
+      reg.active.postMessage({ type:"cfg", cfg:{
+        notify: !!S.settings.notify,
+        time: S.profile.reminder || "20:00",
+        lastDone: minutesToday() >= 1 ? today() : ""
+      }});
+    }catch(e){}
+  },
+
   async enable(){
     try{
-      if(!("Notification" in window)) return "unsupported";
+      if(!remind.supported()) return "unsupported";
       let p = Notification.permission;
       if(p === "default") p = await Notification.requestPermission();
       if(p !== "granted") return "denied";
-      S.settings.notify = true; save();
+      S.settings.notify = true; saveNow();
+      await remind.sync(true);
+      await remind.registerPeriodic();
       remind.schedule();
       return "ok";
     }catch(e){ return "unsupported"; }
   },
-  disable(){ S.settings.notify = false; save(); if(remind.timer) clearTimeout(remind.timer); },
+
+  disable(){
+    S.settings.notify = false; save();
+    if(remind.timer) clearTimeout(remind.timer);
+    remind.sync(true);
+    try{
+      if(navigator.serviceWorker) navigator.serviceWorker.ready.then(r=>{
+        if(r.periodicSync) r.periodicSync.unregister("zsuzsi-reminder").catch(()=>{});
+      });
+    }catch(e){}
+  },
+
+  /* Hintergrund-Erinnerung: funktioniert in installierten Apps auf Chrome/Edge */
+  async registerPeriodic(){
+    try{
+      if(!navigator.serviceWorker) return false;
+      const reg = window.__swReg || await navigator.serviceWorker.ready;
+      if(!reg || !reg.periodicSync) return false;
+      if(navigator.permissions){
+        const st = await navigator.permissions.query({ name:"periodic-background-sync" });
+        if(st.state !== "granted") return false;
+      }
+      await reg.periodicSync.register("zsuzsi-reminder", { minInterval: 6 * 60 * 60 * 1000 });
+      return true;
+    }catch(e){ return false; }
+  },
+
+  async hasPeriodic(){
+    try{
+      const reg = window.__swReg || await navigator.serviceWorker.ready;
+      if(!reg || !reg.periodicSync) return false;
+      const tags = await reg.periodicSync.getTags();
+      return tags.indexOf("zsuzsi-reminder") >= 0;
+    }catch(e){ return false; }
+  },
+
+  async test(){
+    if(!remind.granted()) return "denied";
+    try{
+      const reg = window.__swReg || (navigator.serviceWorker ? await navigator.serviceWorker.ready : null);
+      if(reg && reg.active){ reg.active.postMessage({ type:"test" }); return "ok"; }
+      new Notification("Zsuzsi", { body:"So meldet sich Zsuzsi bei dir.", icon:"icons/icon-192.png" });
+      return "ok";
+    }catch(e){ return "unsupported"; }
+  },
+
+  async fire(){
+    try{
+      const reg = window.__swReg || (navigator.serviceWorker ? await navigator.serviceWorker.ready : null);
+      if(reg && reg.showNotification){
+        await reg.showNotification("Zsuzsi", {
+          body:"Deine Einheit Französisch wartet. Fünfzehn Minuten reichen schon.",
+          icon:"icons/icon-192.png", badge:"icons/icon-192.png",
+          tag:"zsuzsi-reminder", renotify:true, lang:"de", data:{ url:"./#start" }
+        });
+        return;
+      }
+      new Notification("Zsuzsi", { body:"Deine Einheit Französisch wartet." });
+    }catch(e){}
+  },
+
+  /* Fallback, solange die App offen ist */
   schedule(){
     if(remind.timer) clearTimeout(remind.timer);
     if(!S.settings.notify) return;
-    const [h,m] = (S.profile.reminder||"20:00").split(":").map(Number);
+    const parts = (S.profile.reminder || "20:00").split(":").map(Number);
     const now = new Date();
-    const t = new Date(); t.setHours(h, m, 0, 0);
-    if(t <= now) t.setDate(t.getDate()+1);
+    const t = new Date(); t.setHours(parts[0] || 20, parts[1] || 0, 0, 0);
+    if(t <= now) t.setDate(t.getDate() + 1);
     const ms = Math.min(t - now, 2147483000);
     remind.timer = setTimeout(()=>{
-      try{
-        if(minutesToday() < 1) new Notification("Zsuzsi", { body:"Deine Einheit Französisch wartet. 15 Minuten reichen schon." });
-      }catch(e){}
+      if(minutesToday() < 1) remind.fire();
       remind.schedule();
     }, ms);
+    remind.sync(true);
   }
 };
 

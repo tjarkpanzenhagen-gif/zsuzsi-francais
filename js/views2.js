@@ -796,31 +796,91 @@ V.einstellungen = function(host, nav){
                                btn("Einstufung wiederholen",{cls:"btn sm ghost",onclick:()=>nav("einstufung")}) ])
     ])]));
 
+  /* Als App installieren */
+  const standalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const instStatus = el("p",{class:"tiny muted"});
+  const instRow = el("div",{class:"row"});
+  const instBtn = btn("Auf den Startbildschirm legen",{cls:"btn sm primary",icon:"arrow",onclick:async ()=>{
+    const ev = window.__canInstall;
+    if(!ev) return;
+    ev.prompt();
+    try{
+      const res = await ev.userChoice;
+      window.__canInstall = null;
+      instStatus.textContent = res.outcome === "accepted"
+        ? "Zsuzsi wird installiert. Du findest sie gleich bei deinen Apps."
+        : "Abgebrochen. Du kannst es jederzeit erneut versuchen.";
+      instBtn.style.display = res.outcome === "accepted" ? "none" : "";
+    }catch(e){}
+  }});
+  function updInstall(){
+    instRow.innerHTML = "";
+    if(standalone){
+      instStatus.textContent = "Zsuzsi läuft gerade als eigene App. Sie funktioniert auch ohne Internet.";
+    }else if(window.__canInstall){
+      instRow.appendChild(instBtn);
+      instStatus.textContent = "Dann hast du Zsuzsi als eigenes Symbol, ohne Browserleiste und offline nutzbar.";
+    }else if(isIOS){
+      instStatus.textContent = "Auf dem iPhone: unten auf das Teilen-Symbol tippen, dann „Zum Home-Bildschirm“.";
+    }else{
+      instStatus.textContent = "Im Browsermenü findest du „Installieren“ oder „Zu Apps hinzufügen“. In manchen Browsern erscheint der Punkt erst nach ein paar Besuchen.";
+    }
+  }
+  updInstall();
+  window.addEventListener("zsuzsi:installable", updInstall, { once:true });
+  const offlineLine = el("p",{class:"tiny muted"});
+  (async ()=>{
+    try{
+      if(!navigator.serviceWorker){ offlineLine.textContent = "Offline-Betrieb: in diesem Browser nicht verfügbar."; return; }
+      await navigator.serviceWorker.ready;
+      offlineLine.textContent = "Offline-Betrieb ist eingerichtet: alle Lektionen liegen auf dem Gerät.";
+    }catch(e){ offlineLine.textContent = "Offline-Betrieb wird noch eingerichtet."; }
+  })();
+  wrap.appendChild(card([ el("h3",{text:"Zsuzsi als App"}),
+    el("div",{class:"stack",style:"gap:11px; margin-top:11px"},[ instRow, instStatus, offlineLine ])]));
+
   /* Erinnerung */
   const time = el("input",{type:"time",value:S.profile.reminder||"20:00"});
-  time.addEventListener("change",()=>{ S.profile.reminder = time.value; NC.save(); NC.remind.schedule(); });
+  time.addEventListener("change",()=>{ S.profile.reminder = time.value; NC.saveNow(); NC.remind.schedule(); updStatus(); });
   const status = el("p",{class:"tiny muted"});
-  function updStatus(){
-    status.textContent = S.settings.notify
-      ? "Erinnerung ist an. Sie kommt nur, solange diese Seite in einem Tab geöffnet ist."
-      : "Erinnerung ist aus.";
+  const hintBox = el("div");
+  async function updStatus(){
+    if(!S.settings.notify){ status.textContent = "Erinnerung ist aus."; hintBox.innerHTML = ""; return; }
+    const bg = await NC.remind.hasPeriodic();
+    status.textContent = bg
+      ? "Erinnerung ist an, auch im Hintergrund. Zsuzsi meldet sich um " + esc(S.profile.reminder||"20:00") + " Uhr, wenn du an dem Tag noch nicht geübt hast."
+      : "Erinnerung ist an. Sie kommt, sobald Zsuzsi geöffnet ist oder im Hintergrund läuft.";
+    hintBox.innerHTML = "";
+    if(!bg){
+      hintBox.appendChild(banner(
+        isIOS
+          ? "Auf dem iPhone kann eine Website nicht von allein erinnern. Leg Zsuzsi auf den Home-Bildschirm und trag dir " + esc(S.profile.reminder||"20:00") + " Uhr zusätzlich als Wecker oder Erinnerung ein."
+          : "Für eine Erinnerung, die ohne offene App kommt, installiere Zsuzsi oben als App. Sonst meldet sie sich nur, solange sie geöffnet ist.",
+        "warn", "info"));
+    }
   }
   updStatus();
+  const testBtn = btn("Testbenachrichtigung",{cls:"btn sm ghost",onclick:async ()=>{
+    const r = await NC.remind.test();
+    if(r === "denied") status.textContent = "Dafür müssen Benachrichtigungen erlaubt sein.";
+  }});
+  testBtn.style.display = S.settings.notify ? "" : "none";
   const remBtn = btn(S.settings.notify?"Erinnerung ausschalten":"Erinnerung einschalten",{cls:"btn sm",onclick:async ()=>{
     if(S.settings.notify){ NC.remind.disable(); }
     else{
       const r = await NC.remind.enable();
-      if(r === "denied") status.textContent = "Dein Browser hat Benachrichtigungen blockiert. Du kannst sie in den Browsereinstellungen für diese Seite wieder erlauben.";
-      else if(r === "unsupported") status.textContent = "Dieser Browser kann keine Benachrichtigungen anzeigen.";
+      if(r === "denied"){ status.textContent = "Dein Browser hat Benachrichtigungen blockiert. Du kannst sie in den Browsereinstellungen für diese Seite wieder erlauben."; }
+      else if(r === "unsupported"){ status.textContent = "Dieser Browser kann keine Benachrichtigungen anzeigen."; }
     }
     remBtn.lastChild.textContent = S.settings.notify?"Erinnerung ausschalten":"Erinnerung einschalten";
-    if(S.settings.notify || !status.textContent.includes("blockiert")) updStatus();
+    testBtn.style.display = S.settings.notify ? "" : "none";
+    if(S.settings.notify || status.textContent.indexOf("blockiert") < 0) updStatus();
   }});
   wrap.appendChild(card([ el("h3",{text:"Tägliche Erinnerung"}),
     el("div",{class:"stack",style:"gap:11px; margin-top:11px"},[
       el("label",{class:"field"},[ document.createTextNode("Uhrzeit"), time ]),
-      el("div",{class:"row"},[ remBtn ]), status,
-      banner("Eine Website kann dich nur erinnern, solange sie offen ist. Für eine Erinnerung, die wirklich jeden Abend kommt, trag dir "+esc(S.profile.reminder||"20:00")+" Uhr zusätzlich als tägliche Erinnerung in deinem Handy ein.", "warn", "info")
+      el("div",{class:"row"},[ remBtn, testBtn ]), status, hintBox
     ])]));
 
   /* Üben */

@@ -40,3 +40,24 @@ python3 -m http.server 8000
 ## Lizenz
 
 Privates Lernprojekt.
+
+## Als App installieren
+
+Die Seite ist eine PWA. Auf dem Desktop (Chrome, Edge) und auf Android erscheint
+in den Einstellungen der Knopf „Auf den Startbildschirm legen“; auf dem iPhone
+geht es über Teilen → „Zum Home-Bildschirm“.
+
+Danach läuft Zsuzsi als eigene App mit eigenem Symbol, ohne Browserleiste und
+**vollständig offline** – alle Lektionen liegen über einen Service Worker auf
+dem Gerät.
+
+## Erinnerungen
+
+In den Einstellungen lässt sich eine Uhrzeit festlegen (Standard 20:00).
+Gemeldet wird nur, wenn an dem Tag noch nicht geübt wurde.
+
+- **Installierte App unter Chrome/Edge:** die Erinnerung kommt über
+  Periodic Background Sync auch ohne geöffnete App.
+- **Nur im Browsertab:** die Erinnerung kommt, solange der Tab offen ist.
+- **iPhone:** eine Website kann dort nicht von allein erinnern. Die App auf den
+  Home-Bildschirm legen und zusätzlich eine Erinnerung im Handy eintragen.

@@ -1,0 +1,138 @@
+/* Zsuzsi – Service Worker: Offline-Betrieb und Erinnerungen */
+const VERSION = "zsuzsi-v1";
+const CFG = "zsuzsi-cfg";
+const CFG_KEY = "./__reminder";
+
+const ASSETS = [
+  "./", "./index.html", "./manifest.webmanifest", "./css/app.css",
+  "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png",
+  "./icons/apple-touch-icon.png", "./icons/icon-32.png",
+  "./data/vocab1.js", "./data/vocab2.js", "./data/vocab3.js", "./data/vocab4.js",
+  "./data/verbs1.js", "./data/verbs2.js",
+  "./data/grammar1.js", "./data/grammar2.js", "./data/grammar3.js",
+  "./data/texts.js", "./data/listening.js", "./data/roleplays.js",
+  "./data/phrases.js", "./data/placement.js",
+  "./js/core.js", "./js/ui.js", "./js/views1.js", "./js/views2.js", "./js/app.js"
+];
+
+self.addEventListener("install", e => {
+  e.waitUntil((async () => {
+    const c = await caches.open(VERSION);
+    /* einzeln, damit eine fehlende Datei nicht die ganze Installation kippt */
+    await Promise.all(ASSETS.map(u => c.add(new Request(u, { cache: "reload" })).catch(() => {})));
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener("activate", e => {
+  e.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(k => k !== VERSION && k !== CFG).map(k => caches.delete(k)));
+    if (self.registration.navigationPreload) await self.registration.navigationPreload.enable();
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener("fetch", e => {
+  const req = e.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;   /* Google Fonts o.ä. nicht anfassen */
+
+  if (req.mode === "navigate") {
+    e.respondWith((async () => {
+      try {
+        const net = await fetch(req);
+        const c = await caches.open(VERSION);
+        c.put("./index.html", net.clone());
+        return net;
+      } catch (err) {
+        return (await caches.match("./index.html")) || (await caches.match("./")) || Response.error();
+      }
+    })());
+    return;
+  }
+
+  e.respondWith((async () => {
+    const hit = await caches.match(req, { ignoreSearch: true });
+    if (hit) return hit;
+    try {
+      const net = await fetch(req);
+      if (net && net.ok && net.type === "basic") {
+        const c = await caches.open(VERSION);
+        c.put(req, net.clone());
+      }
+      return net;
+    } catch (err) {
+      return Response.error();
+    }
+  })());
+});
+
+/* ---------- Erinnerung ---------- */
+async function readCfg() {
+  try {
+    const c = await caches.open(CFG);
+    const r = await c.match(CFG_KEY);
+    return r ? await r.json() : null;
+  } catch (e) { return null; }
+}
+async function writeCfg(cfg) {
+  const c = await caches.open(CFG);
+  await c.put(CFG_KEY, new Response(JSON.stringify(cfg), { headers: { "Content-Type": "application/json" } }));
+}
+function stamp(d) {
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+async function maybeNotify(force) {
+  const cfg = await readCfg();
+  if (!cfg || (!cfg.notify && !force)) return;
+  const now = new Date();
+  const today = stamp(now);
+  if (!force) {
+    if (cfg.lastDone === today) return;          /* heute schon geübt */
+    if (cfg.lastNotified === today) return;      /* heute schon erinnert */
+    const parts = String(cfg.time || "20:00").split(":");
+    const due = new Date();
+    due.setHours(Number(parts[0]) || 20, Number(parts[1]) || 0, 0, 0);
+    if (now < due) return;
+  }
+  await self.registration.showNotification("Zsuzsi", {
+    body: force ? "So meldet sich Zsuzsi bei dir." : "Deine Einheit Französisch wartet. Fünfzehn Minuten reichen schon.",
+    icon: "./icons/icon-192.png",
+    badge: "./icons/icon-192.png",
+    tag: "zsuzsi-reminder",
+    renotify: true,
+    lang: "de",
+    data: { url: "./#start" }
+  });
+  if (!force) { cfg.lastNotified = today; await writeCfg(cfg); }
+}
+
+self.addEventListener("message", e => {
+  const d = e.data || {};
+  if (d.type === "cfg") e.waitUntil(writeCfg(d.cfg));
+  else if (d.type === "test") e.waitUntil(maybeNotify(true));
+  else if (d.type === "check") e.waitUntil(maybeNotify(false));
+  else if (d.type === "skipWaiting") self.skipWaiting();
+});
+
+self.addEventListener("periodicsync", e => {
+  if (e.tag === "zsuzsi-reminder") e.waitUntil(maybeNotify(false));
+});
+
+self.addEventListener("sync", e => {
+  if (e.tag === "zsuzsi-reminder") e.waitUntil(maybeNotify(false));
+});
+
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  const target = (e.notification.data && e.notification.data.url) || "./";
+  e.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const c of all) {
+      if (c.url.indexOf(self.location.origin) === 0) { await c.focus(); return; }
+    }
+    await self.clients.openWindow(target);
+  })());
+});
