@@ -11,7 +11,8 @@ function buildData(){
   const raw = [].concat(window.VOCAB1||[], window.VOCAB2||[], window.VOCAB3||[], window.VOCAB4||[]);
   const seen = {}, vocab = [];
   raw.forEach(v=>{
-    const key = NC.deacc(v.fr).toLowerCase() + "|" + v.pos;
+    /* Akzente gehoeren zum Wort: sale (schmutzig) und sale (salzig) sind zwei Eintraege */
+    const key = v.fr.toLowerCase() + "|" + v.pos;
     if(seen[key]) return;
     seen[key] = true; vocab.push(v);
   });
