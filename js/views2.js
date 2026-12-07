@@ -832,10 +832,15 @@ V.einstellungen = function(host, nav){
   const offlineLine = el("p",{class:"tiny muted"});
   (async ()=>{
     try{
-      if(!navigator.serviceWorker){ offlineLine.textContent = "Offline-Betrieb: in diesem Browser nicht verfügbar."; return; }
-      await navigator.serviceWorker.ready;
-      offlineLine.textContent = "Offline-Betrieb ist eingerichtet: alle Lektionen liegen auf dem Gerät.";
-    }catch(e){ offlineLine.textContent = "Offline-Betrieb wird noch eingerichtet."; }
+      if(!navigator.serviceWorker){ offlineLine.textContent = "Offline-Betrieb ist hier nicht verfügbar."; return; }
+      const ready = await Promise.race([
+        navigator.serviceWorker.ready.then(()=>"ok"),
+        new Promise(r=>setTimeout(()=>r("timeout"), 4000))
+      ]);
+      offlineLine.textContent = ready === "ok"
+        ? "Offline-Betrieb ist eingerichtet: alle Lektionen liegen auf dem Gerät."
+        : "Offline-Betrieb ist hier nicht verfügbar. Auf der installierten App funktioniert Zsuzsi ohne Internet.";
+    }catch(e){ offlineLine.textContent = "Offline-Betrieb ist hier nicht verfügbar."; }
   })();
   wrap.appendChild(card([ el("h3",{text:"Zsuzsi als App"}),
     el("div",{class:"stack",style:"gap:11px; margin-top:11px"},[ instRow, instStatus, offlineLine ])]));
