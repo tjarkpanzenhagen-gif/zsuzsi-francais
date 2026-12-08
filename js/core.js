@@ -42,7 +42,7 @@ const DEFAULTS = () => ({
   v: 1,
   created: today(),
   profile: { name:"", level:"A2", target:"B1", goals:[], dailyMin:30, reminder:"20:00",
-             startDate: today(), examDate:"", placed:false, placement:null },
+             startDate: today(), examDate:"", placed:false, placement:null, placementSeen:[] },
   settings: { theme:"auto", strictAccents:true, autoSpeak:true, notify:false, showSuggestions:true },
   srs: {},
   skills: {},            /* skill -> {hits:[{d,ok}], xp} */
@@ -280,6 +280,33 @@ function touchDay(minutes){
   S.stats.minutes += (minutes || 0);
   save();
 }
+/* ---------- Lernzeit ----------
+   Zaehlt echte, aktive Zeit auf der Seite. Dadurch stimmen Serie, Lernminuten
+   und die Abenderinnerung fuer jede Uebungsart, auch Sprechen und Schreiben,
+   ohne dass jede einzelne Ansicht sich darum kuemmern muss. */
+const activity = {
+  started: false,
+  lastInput: 0,
+  timer: null,
+  mark(){
+    activity.lastInput = Date.now();
+    if(!S.streak.days[today()]) touchDay(0.25);   /* Serie beginnt sofort sichtbar */
+  },
+  tick(){
+    if(typeof document !== "undefined" && document.visibilityState !== "visible") return;
+    if(Date.now() - activity.lastInput > 90000) return;   /* nur bei echter Aktivitaet */
+    touchDay(0.25);
+  },
+  start(){
+    if(activity.started || typeof document === "undefined") return;
+    activity.started = true;
+    ["pointerdown","keydown"].forEach(ev =>
+      document.addEventListener(ev, activity.mark, { passive:true }));
+    activity.timer = setInterval(activity.tick, 15000);
+  },
+  stop(){ if(activity.timer) clearInterval(activity.timer); activity.started = false; }
+};
+
 function streakAlive(){
   const st = S.streak;
   if(!st.last) return false;
@@ -635,7 +662,7 @@ window.NC = {
   get S(){ return S; }, load, save, saveNow, reset, get storageOK(){ return storageOK; },
   unify, stripPunct, deacc, lev, check, charDiff, verdictOK, verdictPartial,
   srs, SKILLS, logAnswer, accuracy, coverage, skillScore, weakestSkills, overallLevel, levelLabel,
-  touchDay, currentStreak, minutesToday, streakAlive,
+  touchDay, currentStreak, minutesToday, streakAlive, activity,
   speech, dict, ai, remind,
   BLOCK_DEFS, buildPlan, planProgress, finishBlock,
   allVocabIds, vocabById, levelRank, userRank, GOAL, goalProgress, etaDays

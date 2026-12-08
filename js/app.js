@@ -63,14 +63,20 @@ function buildData(){
 /* ---------- Einstufungstest ---------- */
 function placementSet(){
   const P = window.DATA.placement;
+  const seen = S.profile.placementSeen || [];
   const byLvl = { A1:[], A2:[], B1:[], B2:[] };
   P.forEach(p => byLvl[p.lvl] && byLvl[p.lvl].push(p));
-  return [].concat(
-    NC.sample(byLvl.A1, Math.min(4, byLvl.A1.length)),
-    NC.sample(byLvl.A2, Math.min(7, byLvl.A2.length)),
-    NC.sample(byLvl.B1, Math.min(7, byLvl.B1.length)),
-    NC.sample(byLvl.B2, Math.min(4, byLvl.B2.length))
-  );
+  /* Beim Wiederholen zuerst Aufgaben, die noch nicht drankamen */
+  function pick(list, n){
+    const frisch = list.filter(p => seen.indexOf(p.id) < 0);
+    let take = NC.sample(frisch, Math.min(n, frisch.length));
+    if(take.length < n){
+      const rest = list.filter(p => take.indexOf(p) < 0);
+      take = take.concat(NC.sample(rest, Math.min(n - take.length, rest.length)));
+    }
+    return take;
+  }
+  return [].concat(pick(byLvl.A1, 4), pick(byLvl.A2, 7), pick(byLvl.B1, 7), pick(byLvl.B2, 4));
 }
 function runPlacement(host, done){
   const set = placementSet();
@@ -110,6 +116,9 @@ function runPlacement(host, done){
       for(let i=0;i<n;i++) S.skills[target].hits.push(i < good ? 1 : 0);
     });
     ["Hören","Sprechen"].forEach(k=>{ if(!S.skills[k]) S.skills[k] = { hits:[0,0,1], xp:0 }; });
+    /* Aufgaben merken, damit eine Wiederholung andere Fragen stellt */
+    const alt = S.profile.placementSeen || [];
+    S.profile.placementSeen = alt.concat(set.map(p => p.id)).slice(-54);
     NC.buildPlan(true);
     NC.saveNow();
     done(levelValue, skills);
@@ -347,6 +356,8 @@ function boot(){
     render(NAV.some(n=>n.k===h) ? h : "start");
     NC.remind.schedule();
   }
+
+  NC.activity.start();
 
   /* Zusatzfunktionen nachladen und die Ansicht auffrischen, wenn sie da sind */
   Promise.all([ NC.speech.init(), NC.dict.init(), NC.ai.init() ]).then(()=>{
