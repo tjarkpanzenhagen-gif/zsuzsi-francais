@@ -12,31 +12,34 @@ V.start = function(host, nav){
   const plan = NC.buildPlan();
   const wrap = el("div", { class:"wrap" });
   const due = NC.srs.dueIds(NC.allVocabIds()).length;
-  const streak = NC.currentStreak();
+  const streak = NC.futter.reihe();
   const mins = NC.minutesToday();
   const prog = NC.planProgress();
   const hour = new Date().getHours();
   const greet = hour < 11 ? "Bonjour" : (hour < 18 ? "Bon après-midi" : "Bonsoir");
-  const name = S.profile.name ? ", "+esc(S.profile.name) : "";
+  const name = ", "+esc(NC.vorname());
 
   const nextBlock = plan.blocks.find(b => !b.done);
   const tipLines = [
-    "Fünfzehn ehrliche Minuten schlagen zwei Stunden, die du dir vornimmst und nicht machst.",
+    "Fünfzehn ehrliche Minuten schlagen zwei Stunden, die du dir vornimmst und nicht machst, {name}.",
+    "Jede Vokabel heute ist eine weniger, die dir im Studium fehlt.",
+    "Ich bin so froh, dass du da bist, {name}. Los geht's!",
     "Artikel immer mitsprechen: nicht <em>maison</em>, sondern <em>la maison</em>.",
     "Lies die Beispielsätze laut mit. Dein Mund lernt mit.",
     "Fehler sind die Stellen, an denen du gleich besser wirst.",
     "Wenn du nicht weiterkommst: Tipp holen, nicht aufgeben."
   ];
-  const line = prog >= 1 ? "Heute ist alles erledigt. <strong>Sehr gut.</strong> Mehr geht natürlich immer."
-    : (mins > 0 ? "Du bist schon <strong>"+mins+" Minuten</strong> dabei. Weiter so."
-    : (streak >= 3 ? "<strong>"+streak+" Tage</strong> am Stück. Lass die Reihe nicht reißen." : NC.pick(tipLines)));
+  const line = NC.anrede(prog >= 1 ? "Heute ist alles erledigt, {name}. <strong>Richtig stark.</strong> Mehr geht natürlich immer."
+    : (mins > 0 ? "Du bist schon <strong>"+mins+" Minuten</strong> dabei, {name}. Weiter so!"
+    : (streak >= 3 ? "Zsuzsi hat <strong>"+streak+" Tage</strong> in Folge ihr Leckerli bekommen. Lass sie nicht hungern, {name}!" : NC.pick(tipLines))));
 
   wrap.appendChild(el("div", { class:"stack" }, [
     el("div", {}, [
       el("h1", { text: greet + name }),
       el("p", { class:"eyebrow", style:"margin-top:7px", text: new Date().toLocaleDateString("de-DE", { weekday:"long", day:"numeric", month:"long" }) })
     ]),
-    mascot(line, prog>=1?"party":"happy", 58)
+    window.FUTTER.napfKarte(nav),
+    el("p", { class:"small muted", style:"margin-top:-4px", html: line })
   ]));
 
   /* Tagesplan */
@@ -92,17 +95,19 @@ V.start = function(host, nav){
   for(let i=6;i>=0;i--){
     const k = NC.addDays(NC.today(), -i);
     const m = S.streak.days[k] || 0;
-    days.push(el("i", { class: m >= (S.profile.dailyMin||30) ? "on" : (m > 0 ? "half" : ""), title:NC.deDate(k)+": "+Math.round(m)+" Min" }));
+    const fed = S.zsuzsi.fed[k] || (S.zsuzsi.dose && S.zsuzsi.dose[k] ? "dose" : "");
+    days.push(el("i", { class: fed ? "on" : (m > 0 ? "half" : ""),
+      title:NC.deDate(k)+": "+Math.round(m)+" Min"+(fed === "dose" ? " · aus der Vorratsdose" : fed ? " · "+NC.leckerliById(fed).name : "") }, fed ? [fed === "dose" ? "🥫" : NC.leckerliById(fed).e] : null));
   }
   wrap.appendChild(card([
     el("div", { class:"row" }, [
       el("h3", { text:"Die letzten sieben Tage" }), el("div", { class:"spacer" }),
-      el("span", { class:"pill flame" }, [ (function(){ const s=el("span"); s.innerHTML=icon("flame",15); return s.firstChild; })(),
+      el("span", { class:"pill flame" }, [ el("span", { text:"🔥", "aria-hidden":"true" }),
                                            document.createTextNode(streak+" "+NC.plural(streak,"Tag","Tage")) ])
     ]),
     el("div", { class:"cal", style:"margin-top:11px" }, days),
     el("p", { class:"tiny muted", style:"margin-top:9px",
-              text:"Beste Reihe: "+S.streak.best+" "+NC.plural(S.streak.best,"Tag","Tage")+" · insgesamt "+Math.round(S.stats.minutes)+" "+NC.plural(Math.round(S.stats.minutes),"Minute","Minuten")+" gelernt" })
+              text:"Mit Leckerli = Zsuzsi wurde gefüttert. Rekord: "+NC.futter.beste()+" "+NC.plural(NC.futter.beste(),"Tag","Tage")+" · insgesamt "+Math.round(S.stats.minutes)+" "+NC.plural(Math.round(S.stats.minutes),"Minute","Minuten")+" gelernt" })
   ], "flat"));
 
   /* Schnellzugriff */
@@ -221,7 +226,7 @@ V.vokabeln = function(host, nav, arg, blockKey){
     if(!list.length){
       wrap.innerHTML = "";
       wrap.appendChild(el("h1", { text:title }));
-      wrap.appendChild(card([ mascot("Hier ist gerade nichts offen. Nimm dir neue Wörter vor oder wiederhole die schweren.", "calm", 52) ]));
+      wrap.appendChild(card([ mascot(NC.anrede("Hier ist gerade nichts offen, {name}. Nimm dir neue Wörter vor oder wiederhole die schweren."), "calm", 52) ]));
       wrap.appendChild(el("div", { class:"row" }, [
         btn("Neue Wörter", { cls:"btn primary", onclick:()=>start("new") }),
         btn("Schwere Wörter", { cls:"btn", onclick:()=>start("hard") }),
@@ -358,7 +363,7 @@ V.eigene = function(host, nav){
   function draw(){
     wrap.innerHTML = "";
     wrap.appendChild(el("h1", { text:"Eigene Wörter" }));
-    wrap.appendChild(mascot("Wörter, die du irgendwo aufschnappst, gehören hierher. Ich frage sie genauso ab wie alle anderen.", "happy", 52));
+    wrap.appendChild(mascot(NC.anrede("Wörter, die du irgendwo aufschnappst, {name}, gehören hierher. Ich frage sie genauso ab wie alle anderen."), "happy", 52));
 
     const fr = el("input", { type:"text", placeholder:"la randonnée", "aria-label":"Französisch" });
     const de = el("input", { type:"text", placeholder:"die Wanderung", "aria-label":"Deutsch" });
@@ -405,7 +410,7 @@ V.eigene = function(host, nav){
         const r = el("div", { class:"listrow" });
         r.appendChild(el("div", { class:"meta" }, [ el("b",{class:"fr",text:o.fr}), el("span",{text:o.de}) ]));
         r.appendChild(btn("", { cls:"btn sm ghost danger", icon:"trash", aria:"Löschen", onclick:()=>{
-          S.own = S.own.filter(x=>x.id!==o.id); delete S.srs[o.id]; NC.save(); draw();
+          S.own = S.own.filter(x=>x.id!==o.id); delete S.srs[o.id]; S.geloescht = S.geloescht || {}; S.geloescht[o.id] = Date.now(); NC.save(); draw();
         }}));
         list.appendChild(r);
       });
@@ -627,7 +632,7 @@ V.konjugation = function(host, nav, arg, blockKey){
   }
 
   wrap.appendChild(el("h1", { text:"Konjugation" }));
-  wrap.appendChild(mascot("Die Formen musst du nicht schön finden – nur können. Nimm dir ein Verb vor oder lass mich mischen.", "calm", 52));
+  wrap.appendChild(mascot(NC.anrede("Die Formen musst du nicht schön finden, {name} – nur können. Nimm dir ein Verb vor oder lass mich mischen."), "calm", 52));
   wrap.appendChild(el("div", { class:"row" }, [
     btn("Gemischt üben", { cls:"btn primary", icon:"play", onclick:()=>drill(NC.sample(D.verbs,6), TENSES.slice(0,4), "Konjugation gemischt") }),
     btn("Nur unregelmäßige", { cls:"btn", onclick:()=>drill(NC.sample(D.verbs.filter(v=>/unregel|3\./.test(v.group)),6), TENSES.slice(0,4), "Unregelmäßige Verben") })

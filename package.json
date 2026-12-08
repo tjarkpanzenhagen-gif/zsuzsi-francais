@@ -1,0 +1,8 @@
+{
+  "name": "zsuzsi-francais",
+  "private": true,
+  "description": "Zsuzsi – Französisch lernen. Statische Seite plus eine kleine Funktion zum Abgleich zwischen Geräten.",
+  "dependencies": {
+    "@vercel/blob": "^2.9.0"
+  }
+}

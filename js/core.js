@@ -35,6 +35,9 @@ function daysBetween(a,b){ const pa=a.split("-").map(Number), pb=b.split("-").ma
   return Math.round((Date.UTC(pb[0],pb[1]-1,pb[2]) - Date.UTC(pa[0],pa[1]-1,pa[2]))/86400000); }
 function deDate(key){ const [y,m,d]=key.split("-"); return d+"."+m+"."+y; }
 function plural(n, one, many){ return n===1?one:many; }
+/* Die App ist fuer Klara gemacht: ohne eingetragenen Namen heisst sie Klara */
+function vorname(){ return (S && S.profile && String(S.profile.name||"").trim()) || "Klara"; }
+function anrede(str){ return String(str).replace(/\{name\}/g, esc(vorname())); }
 
 /* ---------- Speicher ---------- */
 const KEY = "zsuzsi.v1";
@@ -50,8 +53,11 @@ const DEFAULTS = () => ({
   texts: {}, listening: {}, roleplays: {}, writing: {},
   own: [],               /* eigene Vokabeln */
   streak: { current:0, best:0, last:"", days:{} },
+  zsuzsi: { fed:{}, bonus:{}, dose:{}, given:0, gemeldet:"", traegt:"" },   /* Leckerli: Tag -> Sorte, Extras je Tag, Vorratsdose */
   plan: null,            /* {date, blocks:[...]} */
   seenTips: [],
+  geloescht: {},         /* id -> Zeitpunkt: geloeschte eigene Woerter (fuer den Abgleich) */
+  _t: 0,                 /* zuletzt geaendert (fuer den Abgleich zwischen Geraeten) */
   stats: { answers:0, correct:0, minutes:0, sessions:0 }
 });
 const S = DEFAULTS();           /* feste Referenz: alle Module zeigen auf dasselbe Objekt */
@@ -72,6 +78,8 @@ function load(){
       merged.streak   = Object.assign(DEFAULTS().streak, p.streak||{});
       merged.stats    = Object.assign(DEFAULTS().stats, p.stats||{});
       merged.writing  = Object.assign({ count:0, done:{} }, p.writing||{});
+      merged.zsuzsi   = Object.assign(DEFAULTS().zsuzsi, p.zsuzsi||{});
+      if(!p.zsuzsi) futterNachtragen(merged);
       fill(S, merged);
     }
   }catch(e){ storageOK = false; }
@@ -79,10 +87,26 @@ function load(){
 let saveTimer = null;
 function save(){
   if(saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(()=>{ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ storageOK = false; } try{ remind.sync(); }catch(e){} }, 180);
+  S._t = Date.now();
+  saveTimer = setTimeout(()=>{ saveTimer = null; try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ storageOK = false; } try{ remind.sync(); }catch(e){} nachSpeichern(); }, 180);
 }
-function saveNow(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ storageOK = false; } try{ remind.sync(); }catch(e){} }
-function reset(){ try{ localStorage.removeItem(KEY); }catch(e){} fill(S, DEFAULTS()); }
+function saveNow(){ S._t = Date.now(); try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ storageOK = false; } try{ remind.sync(); }catch(e){} nachSpeichern(); }
+/* Beim Schliessen oder Wegwechseln (Handy: App-Umschalter) sofort speichern,
+   damit die letzte Antwort nie verloren geht */
+function sofortSpeichern(){
+  if(!saveTimer) return;
+  clearTimeout(saveTimer); saveTimer = null;
+  try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ storageOK = false; }
+}
+if(typeof window !== "undefined"){
+  window.addEventListener("pagehide", sofortSpeichern);
+  window.addEventListener("beforeunload", sofortSpeichern);
+  document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState === "hidden") sofortSpeichern(); });
+}
+/* Speichern ohne Zeitstempel (nach dem Abgleich) */
+function saveStill(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ storageOK = false; } }
+function nachSpeichern(){ try{ window.SYNC && window.SYNC.geaendert(); }catch(e){} }
+function reset(){ try{ localStorage.removeItem(KEY); localStorage.removeItem("zsuzsi.sync"); }catch(e){} fill(S, DEFAULTS()); }
 
 /* ---------- Textvergleich ---------- */
 const MAP = {"œ":"oe","Œ":"OE","æ":"ae","Æ":"AE"};
@@ -279,6 +303,7 @@ function touchDay(minutes){
   }
   S.stats.minutes += (minutes || 0);
   save();
+  if(S.zsuzsi) futter.pruefeMeldung();
 }
 /* ---------- Lernzeit ----------
    Zaehlt echte, aktive Zeit auf der Seite. Dadurch stimmen Serie, Lernminuten
@@ -305,6 +330,163 @@ const activity = {
     activity.timer = setInterval(activity.tick, 15000);
   },
   stop(){ if(activity.timer) clearInterval(activity.timer); activity.started = false; }
+};
+
+/* ---------- Zsuzsi fuettern (statt Flammen-Serie) ----------
+   Wer das Tagesziel schafft, verdient ein Leckerli – geben muss Klara es selbst. */
+const LECKERLI = [
+  { id:"huhn",   name:"Hühnchen-Happen",     e:"🍗" },
+  { id:"kaese",  name:"Camembert-Würfel",    e:"🧀" },
+  { id:"keks",   name:"Leberwurst-Keks",     e:"🍪" },
+  { id:"knochen",name:"Kauknochen",          e:"🦴" },
+  { id:"apfel",  name:"Apfelstückchen",      e:"🍎" },
+  { id:"lachs",  name:"Lachs-Leckerli",      e:"🐟" },
+  { id:"croiss", name:"Croissant-Eckchen",   e:"🥐" },
+  { id:"moehre", name:"Möhrchen",            e:"🥕" },
+  { id:"baguette",name:"Baguette-Kruste",    e:"🥖" },
+  { id:"ei",     name:"Stückchen Rührei",    e:"🍳" }
+];
+function leckerliFuer(tag){
+  let h = 7; for(let i = 0; i < tag.length; i++) h = (h * 31 + tag.charCodeAt(i)) >>> 0;
+  return LECKERLI[h % LECKERLI.length];
+}
+function leckerliById(id){ return LECKERLI.find(l=>l.id === id) || LECKERLI[0]; }
+/* Fruehere Lerntage zaehlen als gefuettert, damit die bisherige Reihe nicht verloren geht */
+function futterNachtragen(st){
+  const ziel = (st.profile && st.profile.dailyMin) || 30;
+  const tage = (st.streak && st.streak.days) || {};
+  Object.keys(tage).forEach(k=>{
+    if(k !== today() && tage[k] >= Math.min(ziel, 15)) st.zsuzsi.fed[k] = leckerliFuer(k).id;
+  });
+}
+/* Extra-Leckerli: wer mehr macht, darf Zsuzsi mehr geben (hoechstens drei am Tag) */
+const EXTRAS = [
+  { id:"fleissig",  e:"🍖", name:"Extra-Portion",  grund:"doppeltes Tagesziel",
+    ok:()=>minutesToday() >= 2 * futter.ziel() },
+  { id:"komplett",  e:"🥩", name:"Festtagshappen", grund:"ganze Einheit erledigt und Minutenziel geschafft",
+    ok:()=>planProgress() >= 1 && minutesToday() >= futter.ziel() },
+  { id:"super",     e:"🍰", name:"Hundekuchen",    grund:"dreifaches Tagesziel",
+    ok:()=>minutesToday() >= 3 * futter.ziel() },
+  { id:"jubilaeum", e:"🦴", name:"Riesenknochen",  grund:"eine ganze Woche am Stück gefüttert",
+    ok:()=>futter.heuteGefuettert() && futter.reihe() > 0 && futter.reihe() % 7 === 0 }
+];
+/* Zsuzsis Sachen: werden mit der Gesamtzahl der Leckerli freigeschaltet */
+const SACHEN = [
+  { id:"schleife", name:"Rote Schleife",        ab:3 },
+  { id:"beret",    name:"Baskenmütze",          ab:10 },
+  { id:"tuch",     name:"Bleu-blanc-rouge-Tuch", ab:25 },
+  { id:"brille",   name:"Sonnenbrille",         ab:45 },
+  { id:"kranz",    name:"Blumenkranz",          ab:70 },
+  { id:"krone",    name:"Krönchen",             ab:100 }
+];
+const futter = {
+  ziel(){ return S.profile.dailyMin || 30; },
+  z(){ const z = S.zsuzsi; z.fed = z.fed || {}; z.bonus = z.bonus || {}; z.dose = z.dose || {}; return z; },
+  verdient(){ return planProgress() >= 1 || minutesToday() >= futter.ziel(); },
+  heuteGefuettert(){ return !!futter.z().fed[today()]; },
+  heute(){ return leckerliFuer(today()); },
+  /* Extras von heute: welche verdient, wie viele schon gegeben */
+  extras(){
+    const heute = futter.z().bonus[today()] || {};
+    const gegeben = Object.keys(heute).length;
+    const verdient = futter.heuteGefuettert() ? EXTRAS.filter(x=>heute[x.id] || x.ok()) : [];
+    const offen = gegeben >= 3 ? [] : verdient.filter(x=>!heute[x.id]).slice(0, 3 - gegeben);
+    return { verdient, gegeben, offen, heute };
+  },
+  /* naechstes Leckerli, das Klara jetzt geben kann (oder null) */
+  naechstes(){
+    if(futter.verdient() && !futter.heuteGefuettert()) return Object.assign({ art:"haupt" }, futter.heute());
+    const ex = futter.extras();
+    if(ex.gegeben < 3 && ex.offen.length) return Object.assign({ art:"extra" }, ex.offen[0]);
+    return null;
+  },
+  bereit(){ return !!futter.naechstes(); },
+  /* wie weit bis zum (naechsten) Leckerli: 0..1 */
+  fortschritt(){
+    if(!futter.heuteGefuettert()) return futter.verdient() ? 1 : Math.max(planProgress(), clamp(minutesToday() / futter.ziel(), 0, 1));
+    const ziel = minutesToday() >= 2 * futter.ziel() ? 3 * futter.ziel() : 2 * futter.ziel();
+    return clamp(minutesToday() / ziel, 0, 1);
+  },
+  geben(){
+    const n = futter.naechstes();
+    if(!n) return null;
+    const z = futter.z();
+    const vorher = futter.sachenFrei().length;
+    if(n.art === "haupt") z.fed[today()] = n.id;
+    else{ z.bonus[today()] = z.bonus[today()] || {}; z.bonus[today()][n.id] = true; }
+    z.given = futter.gesamt();
+    const neu = futter.sachenFrei();
+    if(neu.length > vorher){ z.traegt = neu[neu.length - 1].id; n.neueSache = neu[neu.length - 1]; }
+    saveNow();
+    return n;
+  },
+  gesamt(){ const z = futter.z(); return Object.keys(z.fed).length + Object.keys(z.bonus).reduce((a, k)=>a + Object.keys(z.bonus[k] || {}).length, 0); },
+  heuteAnzahl(){ const z = futter.z(); return (z.fed[today()] ? 1 : 0) + Object.keys(z.bonus[today()] || {}).length; },
+  sachenFrei(){ const g = futter.gesamt(); return SACHEN.filter(x=>g >= x.ab); },
+  naechsteSache(){ const g = futter.gesamt(); return SACHEN.find(x=>g < x.ab) || null; },
+  /* ein Tag zaehlt fuer die Reihe, wenn gefuettert oder aus der Vorratsdose */
+  satt(k){ const z = futter.z(); return !!(z.fed[k] || z.dose[k]); },
+  reihe(){
+    let k = futter.satt(today()) ? today() : addDays(today(), -1);
+    let n = 0;
+    while(futter.satt(k)){ n++; k = addDays(k, -1); }
+    return n;
+  },
+  laeufe(){
+    const z = futter.z();
+    const tage = Object.keys(z.fed).concat(Object.keys(z.dose)).filter((k, i, a)=>a.indexOf(k) === i).sort();
+    const out = []; let cur = 0, prev = "";
+    tage.forEach(k=>{ if(prev && daysBetween(prev, k) === 1) cur++; else { if(cur) out.push(cur); cur = 1; } prev = k; });
+    if(cur) out.push(cur);
+    return out;
+  },
+  beste(){ return Math.max(0, ...futter.laeufe()); },
+  /* Vorratsdose: je 7 Tage am Stueck ein Notfall-Leckerli, hoechstens 2 auf Vorrat */
+  vorrat(){
+    const verdient = futter.laeufe().reduce((a, n)=>a + Math.floor(n / 7), 0);
+    const benutzt = Object.keys(futter.z().dose).length;
+    return clamp(verdient - benutzt, 0, 2);
+  },
+  /* verpasste Tage aus der Dose ueberbruecken (gestern und vorgestern), damit die Reihe haelt */
+  dosePruefen(){
+    const z = futter.z();
+    const gestern = addDays(today(), -1), vorgestern = addDays(today(), -2), davor = addDays(today(), -3);
+    const luecken = [];
+    if(!futter.satt(gestern)){
+      if(futter.satt(vorgestern)) luecken.push(gestern);
+      else if(futter.satt(davor)) luecken.push(vorgestern, gestern);
+    }
+    if(!luecken.length || futter.vorrat() < luecken.length) return 0;
+    luecken.forEach(k=>{ z.dose[k] = true; });
+    save();
+    return luecken.length;
+  },
+  seitLetztem(){
+    const z = futter.z();
+    const tage = Object.keys(z.fed).concat(Object.keys(z.dose)).sort();
+    if(!tage.length) return null;
+    return daysBetween(tage[tage.length - 1], today());
+  },
+  laune(){
+    if(futter.heuteGefuettert()) return futter.bereit() ? { mood:"party", text:"hätte gern noch ein Extra" }
+                                                        : { mood:"happy", text:"satt und glücklich" };
+    if(futter.bereit()) return { mood:"party", text:"wartet aufs Leckerli" };
+    const d = futter.seitLetztem();
+    if(d === null || d <= 1) return { mood:"calm", text:"freut sich aufs Leckerli" };
+    if(d === 2) return { mood:"think", text:"hat Hunger" };
+    return { mood:"sad", text:"vermisst dich" };
+  },
+  /* Bescheid geben, sobald ein neues Leckerli verdient ist (je Leckerli einmal) */
+  pruefeMeldung(){
+    const n = futter.naechstes();
+    if(!n) return;
+    const key = today() + ":" + futter.heuteAnzahl();
+    if(S.zsuzsi.gemeldet === key) return;
+    S.zsuzsi.gemeldet = key;
+    save();
+    try{ futter.onBereit && futter.onBereit(n); }catch(e){}
+  },
+  onBereit: null
 };
 
 function streakAlive(){
@@ -642,7 +824,9 @@ const remind = {
       reg.active.postMessage({ type:"cfg", cfg:{
         notify: !!S.settings.notify,
         time: S.profile.reminder || "20:00",
-        lastDone: minutesToday() >= 1 ? today() : ""
+        lastDone: futter.heuteGefuettert() ? today() : "",
+        name: vorname(),
+        bereit: futter.bereit()
       }});
     }catch(e){}
   },
@@ -862,6 +1046,9 @@ window.NC = {
   get S(){ return S; }, load, save, saveNow, reset, get storageOK(){ return storageOK; },
   unify, stripPunct, deacc, lev, check, charDiff, verdictOK, verdictPartial,
   srs, SKILLS, logAnswer, accuracy, coverage, skillScore, weakestSkills, overallLevel, levelLabel,
+  saveStill, fill, KEY,
+  vorname, anrede,
+  futter, LECKERLI, leckerliById, EXTRAS, SACHEN,
   touchDay, currentStreak, minutesToday, streakAlive, activity,
   speech, dict, ai, remind,
   BLOCK_DEFS, buildPlan, planProgress, finishBlock,

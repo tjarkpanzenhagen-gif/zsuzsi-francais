@@ -1,5 +1,5 @@
 /* Zsuzsi – Service Worker: Offline-Betrieb und Erinnerungen */
-const VERSION = "zsuzsi-v3";
+const VERSION = "zsuzsi-v4";
 const CFG = "zsuzsi-cfg";
 const CFG_KEY = "./__reminder";
 
@@ -12,7 +12,7 @@ const ASSETS = [
   "./data/grammar1.js", "./data/grammar2.js", "./data/grammar3.js",
   "./data/texts.js", "./data/listening.js", "./data/roleplays.js",
   "./data/phrases.js", "./data/placement.js",
-  "./js/core.js", "./js/ui.js", "./js/views1.js", "./js/views2.js", "./js/dev.js", "./js/app.js"
+  "./js/merge.js", "./js/core.js", "./js/ui.js", "./js/futter.js", "./js/sync.js", "./js/views1.js", "./js/views2.js", "./js/dev.js", "./js/app.js"
 ];
 
 self.addEventListener("install", e => {
@@ -38,6 +38,7 @@ self.addEventListener("fetch", e => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;   /* Google Fonts o.ä. nicht anfassen */
+  if (url.pathname.indexOf("/api/") === 0) return;    /* Abgleich immer live */
 
   if (req.mode === "navigate") {
     e.respondWith((async () => {
@@ -97,7 +98,7 @@ async function maybeNotify(force) {
   const now = new Date();
   const today = stamp(now);
   if (!force) {
-    if (cfg.lastDone === today) return;          /* heute schon geübt */
+    if (cfg.lastDone === today) return;          /* heute schon gefüttert */
     if (cfg.lastNotified === today) return;      /* heute schon erinnert */
     const parts = String(cfg.time || "20:00").split(":");
     const due = new Date();
@@ -105,7 +106,9 @@ async function maybeNotify(force) {
     if (now < due) return;
   }
   await self.registration.showNotification("Zsuzsi", {
-    body: force ? "So meldet sich Zsuzsi bei dir." : "Deine Einheit Französisch wartet. Fünfzehn Minuten reichen schon.",
+    body: force ? "So meldet sich Zsuzsi bei dir, " + (cfg.name || "Klara") + "."
+               : (cfg.bereit ? (cfg.name || "Klara") + ", dein Leckerli für Zsuzsi ist verdient – du musst es ihr nur noch geben! 🦴"
+                             : (cfg.name || "Klara") + ", Zsuzsi hat Hunger! 🐶 Schaff dein Tagesziel, dann bekommt sie ihr Leckerli."),
     icon: "./icons/icon-192.png",
     badge: "./icons/icon-192.png",
     tag: "zsuzsi-reminder",

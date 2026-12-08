@@ -42,9 +42,23 @@ function iconEl(name, size){ const d=el("span"); d.innerHTML = icon(name,size); 
 
 /* ---------- Maskottchen: Zsuzsi, Cavalier King Charles Spaniel ---------- */
 const FUR="#c97b45", FUR_D="#ad6531", WHITE="#fbf7f2", WHITE_S="#e9dfd3", DARK="#43302a", TONGUE="#df8b8b";
-function mascotSVG(mood, size){
+/* Zsuzsis Sachen (mit Leckerli freigeschaltet) */
+const SACHE_SVG = {
+  schleife: '<g><path d="M44.5 15.5l-6.2-4.6v9.2zM44.5 15.5l6.2-4.6v9.2z" fill="#d64545" stroke="#a83232" stroke-width=".8" stroke-linejoin="round"/><circle cx="44.5" cy="15.5" r="2.2" fill="#b83a3a"/></g>',
+  beret: '<g><rect x="29.4" y="6.6" width="2.4" height="3.6" rx="1" fill="#232c45"/><ellipse cx="30.5" cy="14.2" rx="15.2" ry="5.6" transform="rotate(-9 30.5 14.2)" fill="#2b3550"/><path d="M17 16.8q13.6 3.4 27.6-1.6" stroke="#1c2338" stroke-width="1.4" fill="none" stroke-linecap="round"/></g>',
+  tuch: '<g><path d="M19.5 46.2h25L32 58.6z" fill="url(#zsTri)" stroke="#d7d0c6" stroke-width=".6" stroke-linejoin="round"/></g>',
+  brille: '<g><rect x="17.2" y="27.6" width="13.4" height="8.6" rx="3.6" fill="#1d1d24"/><rect x="33.4" y="27.6" width="13.4" height="8.6" rx="3.6" fill="#1d1d24"/><path d="M30.6 30.6q1.4-1 2.8 0" stroke="#1d1d24" stroke-width="1.5" fill="none"/><path d="M19.6 29.6l3.2 0M35.8 29.6l3.2 0" stroke="#fff" stroke-width="1" opacity=".55" stroke-linecap="round"/></g>',
+  kranz: '<g><path d="M18 21q14-10 28 0" stroke="#5f9b5a" stroke-width="1.6" fill="none"/>'
+    + [[19,20.4,"#f29bb8"],[24.2,16.6,"#f6d365"],[32,15,"#f29bb8"],[39.8,16.6,"#f6d365"],[45,20.4,"#f29bb8"]]
+      .map(c=>'<circle cx="'+c[0]+'" cy="'+c[1]+'" r="2.7" fill="'+c[2]+'"/><circle cx="'+c[0]+'" cy="'+c[1]+'" r=".9" fill="#fff" opacity=".8"/>').join("") + '</g>',
+  krone: '<g><path d="M23.4 16.4L25 7l4.6 5.2L32 4.8l2.4 7.4L39 7l1.6 9.4z" fill="#e8b931" stroke="#b8860b" stroke-width=".9" stroke-linejoin="round"/><circle cx="32" cy="12.8" r="1.4" fill="#d64545"/><circle cx="27" cy="13.8" r="1" fill="#3f7fd6"/><circle cx="37" cy="13.8" r="1" fill="#3f7fd6"/></g>'
+};
+const SACHE_DEFS = '<defs><linearGradient id="zsTri" x1="0" x2="1" y1="0" y2="0"><stop offset=".33" stop-color="#2b4c9b"/><stop offset=".33" stop-color="#fbf7f2"/><stop offset=".67" stop-color="#fbf7f2"/><stop offset=".67" stop-color="#d64545"/></linearGradient></defs>';
+function mascotSVG(mood, size, sache){
   const s = size || 56;
   const m = mood || "calm";
+  if(sache === undefined){ try{ sache = (NC.S.zsuzsi || {}).traegt || ""; }catch(e){ sache = ""; } }
+  const extra = SACHE_SVG[sache] || "";
   const eyes = (m === "happy" || m === "party")
     ? '<path d="M20.4 31.6q3.6-4.2 7.2 0" stroke="'+DARK+'" stroke-width="2.5" fill="none" stroke-linecap="round"/>'
       + '<path d="M36.4 31.6q3.6-4.2 7.2 0" stroke="'+DARK+'" stroke-width="2.5" fill="none" stroke-linecap="round"/>'
@@ -87,6 +101,7 @@ function mascotSVG(mood, size){
     /* Wangen */
     + '<circle cx="20.6" cy="38.6" r="2.9" fill="#e59b8e" opacity=".42"/>'
     + '<circle cx="43.4" cy="38.6" r="2.9" fill="#e59b8e" opacity=".42"/>'
+    + (extra ? SACHE_DEFS + extra : "")
     + '</svg>';
 }
 function mascot(text, mood, size){
@@ -214,9 +229,9 @@ function Runner(host, items, opts){
     slot.innerHTML = "";
     const good = res.pct >= .8, ok = res.pct >= .6;
     slot.appendChild(card([
-      mascot(good ? "Das saß. <strong>"+correct+" von "+items.length+"</strong> richtig."
-             : ok ? "Solide: <strong>"+correct+" von "+items.length+"</strong>. Die wackeligen kommen bald wieder."
-             : "<strong>"+correct+" von "+items.length+"</strong>. Ich lege dir die schweren bald noch einmal vor.",
+      mascot(good ? NC.anrede("Das saß, {name}! <strong>"+correct+" von "+items.length+"</strong> richtig. Ich bin stolz auf dich.")
+             : ok ? NC.anrede("Solide, {name}: <strong>"+correct+" von "+items.length+"</strong>. Die wackeligen hole ich dir bald wieder.")
+             : NC.anrede("<strong>"+correct+" von "+items.length+"</strong> – kein Problem, {name}. Die schweren lege ich dir bald noch einmal vor, dann sitzen sie."),
              good ? "party" : (ok ? "happy" : "calm"), 58),
       el("div", { class:"row", style:"margin-top:14px" }, [
         btn("Fertig", { cls:"btn primary", onclick:()=>opts.onDone && opts.onDone(res) })
@@ -262,9 +277,10 @@ function Runner(host, items, opts){
       }
       after.innerHTML = "";
       const vcls = good ? "ok" : (part ? "near" : "no");
-      const title = good ? "Richtig" : (r.verdict==="accent" ? "Fast – Akzente fehlen"
+      const title = good ? NC.pick(["Richtig", "Richtig, "+NC.vorname()+"!", "Genau so.", "Super, "+NC.vorname()+"!", "Bravo !", "Sitzt."])
+                 : (r.verdict==="accent" ? "Fast, "+NC.vorname()+" – nur die Akzente"
                  : r.verdict==="case" ? "Fast – Groß- und Kleinschreibung"
-                 : r.verdict==="near" ? "Knapp daneben" : "Noch nicht");
+                 : r.verdict==="near" ? "Knapp daneben" : "Noch nicht – schau mal");
       const v = el("div", { class:"verdict "+vcls });
       const vh = el("div", { class:"vh" }); vh.innerHTML = icon(good?"check":"x",17) + "<span>"+esc(title)+"</span>";
       v.appendChild(vh);
@@ -470,7 +486,7 @@ function pronounceBtn(text, label){
   return btn(label || "Aussprache üben", { cls:"btn sm ghost", icon:"mic", onclick:()=>pronounceSheet(text) });
 }
 
-window.UI = { icon, iconEl, mascot, mascotSVG, card, h, btn, chip, lvlChip, bar, ring, banner,
+window.UI = { icon, iconEl, mascot, mascotSVG, SACHE_SVG, card, h, btn, chip, lvlChip, bar, ring, banner,
               speakBtn, hearRow, pronounceSheet, pronounceBtn,
               sheet, closeSheet, accentBar, renderQ, Runner, ACCENTS };
 })();

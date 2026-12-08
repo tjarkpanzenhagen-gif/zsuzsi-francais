@@ -1,8 +1,8 @@
 # Zsuzsi — Französisch bis zum Studium
 
-Eine Lernwebsite, die von A2 zu sicherem B1 mit B2-Anteilen führt. Kein Konto, keine
-Kosten, keine Abhängigkeit von einem Server: alles läuft im Browser, der Fortschritt
-liegt in `localStorage`.
+Eine Lernwebsite für Klara, die von A2 zu sicherem B1 mit B2-Anteilen führt. Kein Konto,
+keine Kosten: alles läuft im Browser, der Fortschritt liegt in `localStorage` und wird
+zusätzlich in der Cloud gesichert, damit iPhone, iPad und Computer denselben Stand haben.
 
 ## Was sie kann
 
@@ -13,11 +13,22 @@ liegt in `localStorage`.
 - **28 Grammatiklektionen** mit Erklärung, Tabellen, Stolpersteinen und 336 Übungen
 - **64 Verben** in sechs Zeiten inklusive passé simple
 - **18 Lesetexte**, **19 Hördialoge**, **16 Rollenspiele**, **123 Tipp- und Fehlerkarten**
-- **Schreibtraining** mit Offline-Prüfung: fehlende oder falsche Akzente, œ, Großschreibung
+- **Schreibtraining mit kompletter Korrektur**: Der ganze Text wird korrigiert und als
+  richtige Fassung gezeigt (Änderungen grün), mit Erklärung jeder Änderung auf Deutsch und
+  „In mein Textfeld übernehmen“. Grammatik, Angleichung und Verwechslungen prüft der freie
+  Dienst LanguageTool (kostenlos, ohne Anmeldung); ohne Internet bleibt die eigene Prüfung: fehlende oder falsche Akzente, œ, Großschreibung
   am Satzanfang, klein geschriebene Wochentage und Monate, Apostroph-Pflicht (je ai → j'ai),
   à le / de le → au / du und das Satzzeichen am Ende. Fehler werden im Text markiert und lassen
   sich mit einem Tipp übernehmen. Getestet: 0 Fehlalarme auf 2172 App-Sätzen.
-- **Eigene Vokabelliste**, Wiederholungssystem nach SM-2, Streak, Fortschrittsseite
+- **Eigene Vokabelliste**, Wiederholungssystem nach SM-2, Fortschrittsseite
+- **Zsuzsi füttern statt Streak**: Tagesziel geschafft → ein Leckerli, das Klara Zsuzsi selbst
+  gibt. Extra-Leckerli fürs doppelte und dreifache Tagesziel, die komplette Einheit und jede
+  volle Woche (höchstens drei am Tag). Je 7 Tage am Stück ein Notfall-Leckerli in der
+  Vorratsdose, das einen verpassten Tag überbrückt. Mit allen Leckerli zusammen werden Sachen
+  für Zsuzsi frei (Schleife, Baskenmütze, Tuch, Sonnenbrille, Blumenkranz, Krönchen).
+  Alles auf einen Blick in „Zsuzsis Ecke“ (Napf auf der Startseite antippen).
+- **Zehn Designs** zum Umschalten in den Einstellungen (Salbei, Lavendel, Rosé, Côte d'Azur,
+  Croissant, Papier, Paris la nuit, Bordeaux …)
 - **Vorlesen** mit der besten französischen Stimme des Geräts (natürliche Stimmen vor
   Roboterstimmen), langsames Tempo auf Knopfdruck, Tempo einstellbar
 - **Mikrofon** über die kostenlose Spracherkennung des Browsers (Chrome, Edge, Safari):
@@ -32,14 +43,18 @@ liegt in `localStorage`.
 index.html        Einstiegspunkt, lädt Daten und Module in fester Reihenfolge
 css/app.css       Gestaltung, Farbtokens für hell und dunkel
 js/core.js        Speicher, Wiederholungssystem, Antwortprüfung, Sprachausgabe, Tagesplan
-js/ui.js          Bausteine, Maskottchen, Übungsmotor
+js/ui.js          Bausteine, Maskottchen (mit Zsuzsis Sachen), Übungsmotor
+js/futter.js      Napf, Füttern, Extra-Leckerli, Zsuzsis Ecke
+js/merge.js       zwei Lernstände ohne Verlust zusammenführen (Browser und Server)
+js/sync.js        Abgleich zwischen Geräten per Code
+api/sync.js       Vercel-Funktion: speichert den Stand in einem privaten Vercel-Blob-Speicher
 js/views1.js      Start, Vokabeln, eigene Liste, Grammatik, Konjugation
 js/views2.js      Lesen, Hören, Sprechen, Schreiben, Tipps, Fortschritt, Einstellungen
 js/app.js         Einstufung, Navigation, Start
 data/*.js         Lerninhalte, je Datei ein `window.X = [...]`
 ```
 
-Kein Build, keine Abhängigkeiten. Lokal starten:
+Kein Build. Die einzige Abhängigkeit ist `@vercel/blob` für die Abgleich-Funktion. Lokal starten:
 
 ```bash
 python3 -m http.server 8000
@@ -83,3 +98,20 @@ Enthält: Gerätedaten und Offline-Status, alle französischen Stimmen mit Probe
 und fester Auswahl, Vorlese-Protokoll mit Tempo und Dauer, Mikrofon-Test mit Live-Protokoll,
 Nachsprech-Test, KI-Status, Schreibprüfung zum Ausprobieren, Testbenachrichtigung,
 Fehlerprotokoll und **Diagnose kopieren** (zum Einfügen in einen Chat).
+
+## Abgleich zwischen Geräten (iPhone, iPad, Computer)
+
+Nach der Einstufung legt die App automatisch einen Code an (z. B. `soleil-chat-pomme-123`)
+und sichert den Stand in der Cloud. Auf einem weiteren Gerät: Einstellungen →
+„Auf all deinen Geräten“ → „Mit Code verbinden“ – oder den Link aus „Link schicken“ öffnen.
+Beim Abgleich wird nie etwas überschrieben: Vokabeln, Lerntage, Leckerli, Texte und
+Grammatik beider Geräte werden zusammengeführt (`js/merge.js`).
+
+**Einmalige Einrichtung in Vercel** (sonst bleibt alles nur auf dem jeweiligen Gerät):
+
+1. Vercel → Projekt `zsuzsi-francais` → **Storage** → **Create Database** → **Blob**
+2. Name z. B. `zsuzsi-fortschritt`, Zugriff **Private**, Region Frankfurt → **Create**
+3. Mit dem Projekt verbinden (Häkchen bei Production und Preview) → **Connect**
+4. **Deployments** → beim obersten Eintrag „…“ → **Redeploy**
+
+Kostet nichts: Der Hobby-Plan enthält genug Speicher und Zugriffe.

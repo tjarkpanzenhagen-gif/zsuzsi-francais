@@ -137,20 +137,23 @@ function onboarding(host, nav){
       const m = el("div"); m.innerHTML = UI.mascotSVG("happy", 110);
       wrap.appendChild(el("div",{class:"center stack",style:"gap:14px; padding-top:18px"},[
         el("div",{class:"center"},[ m.firstChild ]),
-        el("h1",{text:"Bonjour, ich bin Zsuzsi"}),
+        el("h1",{text:"Bonjour "+NC.vorname()+", ich bin Zsuzsi"}),
         el("p",{class:"muted",style:"max-width:46ch; margin:0 auto",
-          text:"Ich bringe dich von deinem jetzigen Französisch bis dahin, wo du zum Studienbeginn stehen willst. Hören, Sprechen, Lesen, Schreiben, Grammatik und Wortschatz – und ich merke mir, was noch wackelt."}),
+          text:"Ich bin nur für dich da, "+NC.vorname()+": Ich bringe dich von deinem jetzigen Französisch bis dahin, wo du zum Start deines Lehramtsstudiums stehen willst. Hören, Sprechen, Lesen, Schreiben, Grammatik und Wortschatz – ich merke mir, was noch wackelt. Und ab und zu hätte ich gern ein Leckerli."}),
         el("div",{class:"grid3",style:"margin-top:8px; grid-template-columns:repeat(3,1fr)"},[
           mini(String(window.DATA.vocab.length), "Vokabeln"),
           mini(String(window.DATA.grammar.length), "Grammatikthemen"),
           mini(String(window.DATA.texts.length + window.DATA.listening.length), "Texte & Dialoge")
         ]),
-        btn("Los geht's",{cls:"btn primary block",icon:"arrow",onclick:()=>{ stepN=1; draw(); }})
+        btn("Los geht's",{cls:"btn primary block",icon:"arrow",onclick:()=>{ stepN=1; draw(); }}),
+        btn("Ich lerne schon auf einem anderen Gerät",{cls:"btn ghost block",onclick:()=>window.SYNC.verbindenSheet("", ()=>{
+          if(S.profile.placed){ NC.buildPlan(); nav("start"); } else draw();
+        })})
       ]));
       return;
     }
     if(stepN === 1){
-      const name = el("input",{type:"text",placeholder:"Dein Name",value:S.profile.name||""});
+      const name = el("input",{type:"text",placeholder:"Dein Name",value:S.profile.name||"Klara"});
       const mins = el("select",{},[10,15,20,30,45,60].map(m=>el("option",{value:String(m),text:m+" Minuten am Tag"})));
       mins.value = String(S.profile.dailyMin||30);
       const start = el("input",{type:"text",placeholder:"z.B. Oktober 2027",value:S.profile.examDate||""});
@@ -172,7 +175,7 @@ function onboarding(host, nav){
         el("div",{class:"field"},[ document.createTextNode("Was ist dir am wichtigsten? Tippe an, was passt – mehrere sind möglich."), gbox ])
       ])]));
       wrap.appendChild(btn("Weiter zur Einstufung",{cls:"btn primary block",icon:"arrow",onclick:()=>{
-        S.profile.name = name.value.trim();
+        S.profile.name = name.value.trim() || "Klara";
         S.profile.dailyMin = Number(mins.value);
         S.profile.examDate = start.value.trim();
         S.profile.goals = Array.from(chosen);
@@ -183,7 +186,7 @@ function onboarding(host, nav){
     }
     if(stepN === 2){
       wrap.appendChild(el("h1",{text:"Wo stehst du gerade?"}));
-      wrap.appendChild(mascot("Jetzt kommen rund zwanzig Aufgaben, vom Einfachen zum Schweren – etwa zehn Minuten. Wenn du etwas nicht weißt, tippe auf <strong>„Weiß ich nicht“</strong> statt zu raten. Ich baue deinen Plan aus dem Ergebnis, und es ist völlig in Ordnung, wenn hinten nichts mehr geht.", "calm", 56));
+      wrap.appendChild(mascot(NC.anrede("Jetzt kommen rund zwanzig Aufgaben, {name}, vom Einfachen zum Schweren – etwa zehn Minuten.")+" Wenn du etwas nicht weißt, tippe auf <strong>„Weiß ich nicht“</strong> statt zu raten. Ich baue deinen Plan aus dem Ergebnis, und es ist völlig in Ordnung, wenn hinten nichts mehr geht.", "calm", 56));
       wrap.appendChild(btn("Einstufung starten",{cls:"btn primary block",icon:"play",onclick:()=>{ stepN=3; draw(); }}));
       wrap.appendChild(btn("Überspringen – ich starte bei A2",{cls:"btn ghost block",onclick:()=>{
         S.profile.placement = { date:NC.today(), levelValue:2.1, byLevel:{}, bySkill:{} };
@@ -211,7 +214,7 @@ function onboarding(host, nav){
     ], "pop"));
     if(sorted.length) wrap.appendChild(mascot(
       "Am wackeligsten war <strong>"+esc(sorted[0])+"</strong>"+(sorted[1]?" und <strong>"+esc(sorted[1])+"</strong>":"")
-      +". Genau da setze ich an. Deinen Tagesplan baue ich jeden Morgen neu – du musst nie überlegen, was dran ist.", "think", 56));
+      +". Genau da setze ich an, "+esc(NC.vorname())+". Deinen Tagesplan baue ich jeden Morgen neu – du musst nie überlegen, was dran ist.", "think", 56));
     const lst = el("div",{class:"stack",style:"gap:7px"});
     plan.blocks.forEach(b=>{
       const d = NC.BLOCK_DEFS[b.k];
@@ -282,9 +285,7 @@ function nav(view, arg, blockKey){
 function updateHeader(){
   const st = document.getElementById("streakPill");
   if(st){
-    const s = NC.currentStreak();
-    st.innerHTML = UI.icon("flame",15) + "<span>" + s + "</span>";
-    st.title = s + " " + NC.plural(s,"Tag","Tage") + " am Stück · heute " + NC.minutesToday() + " " + NC.plural(NC.minutesToday(),"Minute","Minuten");
+    window.FUTTER.kopfPille(st);
     st.style.display = S.profile.placed ? "" : "none";
   }
 }
@@ -322,7 +323,8 @@ function boot(){
   });
   top.appendChild(brand);
   top.appendChild(el("div",{class:"sp"}));
-  const pill = el("span",{class:"pill flame",id:"streakPill",style:"display:none"});
+  const pill = el("button",{type:"button",class:"pill napfpille",id:"streakPill",style:"display:none","aria-label":"Zsuzsis Napf",
+    onclick:()=>NC.futter.bereit() ? window.FUTTER.fuetternSheet() : window.FUTTER.eckeSheet()});
   top.appendChild(pill);
   const sb = el("button",{class:"iconbtn",type:"button","aria-label":"Einstellungen",onclick:()=>nav("einstellungen")});
   sb.innerHTML = UI.icon("settings",20);
@@ -353,6 +355,20 @@ function boot(){
     tabs.appendChild(b);
   });
 
+  window.addEventListener("zsuzsi-gefuettert", ()=>{
+    updateHeader();
+    if(current === "start" && !document.querySelector(".sheet") && !document.querySelector("#main input:focus, #main textarea:focus")){
+      const y = window.scrollY; render("start"); window.scrollTo(0, y);
+    }
+  });
+  window.addEventListener("zsuzsi-abgeglichen", ()=>{
+    updateHeader();
+    window.applyTheme && window.applyTheme();
+    if(document.querySelector(".sheet")) return;          /* mitten im Dialog nichts umbauen */
+    if(!S.profile.placed) return;
+    if(current === "einstufung"){ NC.buildPlan(); nav("start"); return; }
+    if(current === "start" || current === "fortschritt") render(current);
+  });
   window.addEventListener("hashchange", ()=>{
     const h = location.hash.slice(1);
     if(h === "dev"){ if(current !== "dev") render("dev"); devPill(); return; }
@@ -380,9 +396,21 @@ function boot(){
 
   NC.activity.start();
   devPill();
+  window.SYNC.start();
+  /* verpasste Tage aus der Vorratsdose ueberbruecken */
+  if(S.profile.placed){ const tage = NC.futter.dosePruefen(); if(tage) setTimeout(()=>window.FUTTER.doseHinweis(tage), 900); }
+  /* Link von einem anderen Geraet: #verbinden=<code> */
+  const vh = location.hash.match(/^#verbinden=(.+)$/);
+  if(vh){
+    const code = decodeURIComponent(vh[1]);
+    try{ history.replaceState(null, "", location.pathname + location.search); }catch(e){}
+    if(window.SYNC.code !== window.SYNC.normCode(code))
+      window.SYNC.verbindenSheet(code, ()=>{ if(S.profile.placed){ NC.buildPlan(); nav("start"); } });
+  }
 
   /* Zusatzfunktionen nachladen und die Ansicht auffrischen, wenn sie da sind */
   Promise.all([ NC.speech.init(), NC.dict.init(), NC.ai.init() ]).then(()=>{
+    if(document.querySelector(".sheet")) return;
     if((S.profile.placed && (current === "start" || current === "sprechen")) || current === "dev") render(current);
   });
   setTimeout(()=>{ if(S.profile.placed && current === "start") updateHeader(); }, 300);
