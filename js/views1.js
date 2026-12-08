@@ -102,7 +102,7 @@ V.start = function(host, nav){
     ]),
     el("div", { class:"cal", style:"margin-top:11px" }, days),
     el("p", { class:"tiny muted", style:"margin-top:9px",
-              text:"Beste Reihe: "+S.streak.best+" Tage · insgesamt "+Math.round(S.stats.minutes)+" Minuten gelernt" })
+              text:"Beste Reihe: "+S.streak.best+" "+NC.plural(S.streak.best,"Tag","Tage")+" · insgesamt "+Math.round(S.stats.minutes)+" "+NC.plural(Math.round(S.stats.minutes),"Minute","Minuten")+" gelernt" })
   ], "flat"));
 
   /* Schnellzugriff */
@@ -278,9 +278,12 @@ V.vokabeln = function(host, nav, arg, blockKey){
   ]));
 
   wrap.appendChild(el("div", { class:"stack", style:"gap:8px" }, [
-    row("Tagesstapel", dueN+" fällige Wörter", "repeat", ()=>start("due"), dueN>0),
-    row("Neue Wörter", newN+" noch nie gesehen", "plus", ()=>start("new")),
-    row("Schwere Wörter", hardN+" machen dir Mühe", "flame", ()=>start("hard"), hardN>0),
+    row("Tagesstapel", dueN ? dueN+" "+NC.plural(dueN,"Wort ist","Wörter sind")+" heute dran"
+                            : "Heute ist nichts fällig – tippen für neue Wörter", "repeat",
+        ()=>start(dueN ? "due" : "new"), dueN>0),
+    row("Neue Wörter", newN+" noch nie gesehen", "plus", ()=>start("new"), dueN===0),
+    row("Schwere Wörter", hardN ? hardN+" machen dir Mühe" : "Noch keine – die sammle ich für dich, sobald du übst", "flame",
+        ()=>start(hardN ? "hard" : "mix"), false),
     row("Gemischt üben", "Wiederholung plus Neues", "swap", ()=>start("mix")),
     S.own.length ? row("Eigene Liste", S.own.length+" eigene Wörter", "star", ()=>start("own")) : null
   ].filter(Boolean)));
@@ -339,7 +342,11 @@ function showWord(v){
     v.fem ? el("p", { class:"small muted", text:"weiblich: "+v.fem }) : null,
     v.note ? banner(esc(v.note), "warn", "bulb") : null,
     v.ex ? el("div", { class:"card flat" }, [ el("p", { class:"fr", text:v.ex }), el("p", { class:"small muted", text:v.exDe }) ]) : null,
-    NC.speech.available() ? el("div", { class:"row" }, [ speakBtn(v.ex || v.fr, "Anhören") ]) : null,
+    NC.speech.available() ? el("div", { class:"row tight" }, [
+      speakBtn(v.fr, "Wort"),
+      v.ex ? speakBtn(v.ex, "Beispiel") : null,
+      UI.pronounceBtn(v.fr, "Nachsprechen")
+    ].filter(Boolean)) : null,
     c ? el("p", { class:"tiny muted", text:"Nächste Wiederholung: "+NC.deDate(c.due)+" · "+c.seen+"× geübt" })
       : el("p", { class:"tiny muted", text:"Noch nicht geübt." })
   ].filter(Boolean));

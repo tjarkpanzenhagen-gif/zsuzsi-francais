@@ -173,6 +173,7 @@ function accentBar(input){
       input.value = input.value.slice(0,s) + ch + input.value.slice(e2);
       input.focus();
       input.selectionStart = input.selectionEnd = s + ch.length;
+      input.dispatchEvent(new Event("input"));
     }}));
   });
   return w;
@@ -339,6 +340,10 @@ function Runner(host, items, opts){
         nodes.push(b); opts2.appendChild(b);
       });
       after.appendChild(opts2);
+      /* Ehrlich "weiß nicht" sagen duerfen, statt raten zu muessen */
+      after.appendChild(el("div", { class:"row" }, [
+        btn("Weiß ich nicht", { cls:"btn sm ghost", icon:"bulb", onclick:()=>judge("", "no", null, nodes) })
+      ]));
     }else{
       const inp = el("input", { type:"text", autocomplete:"off", autocapitalize:"off", spellcheck:"false",
                                 placeholder: it.placeholder || "Deine Antwort auf Französisch", "aria-label":"Antwort" });
@@ -351,7 +356,7 @@ function Runner(host, items, opts){
         }}));
       }
       if(it.a && it.a.length){
-        row.appendChild(btn("Lösung zeigen", { cls:"btn sm ghost", onclick:()=>judge(inp.value, "no") }));
+        row.appendChild(btn("Weiß ich nicht", { cls:"btn sm ghost", onclick:()=>judge(inp.value, "no") }));
       }
       row.appendChild(el("div", { class:"spacer" }));
       row.appendChild(btn("Prüfen", { cls:"btn primary", icon:"check", onclick:()=>judge(inp.value) }));
@@ -365,6 +370,107 @@ function Runner(host, items, opts){
   return { get index(){ return i; } };
 }
 
+/* ---------- Hoeren: normal und langsam ---------- */
+function hearRow(text, label){
+  if(!speech.available()) return null;
+  const row = el("div", { class:"row tight" });
+  row.appendChild(btn(label || "Anhören", { cls:"btn sm ghost", icon:"volume", onclick:()=>speech.say(text) }));
+  row.appendChild(btn("Langsam", { cls:"btn sm ghost", icon:"volume", aria:"Langsam anhören",
+                                   onclick:()=>speech.say(text, { rate:0.62 }) }));
+  return row;
+}
+
+/* ---------- Aussprache ueben ----------
+   Kostenlos: die Spracherkennung des Browsers hoert zu und wir vergleichen,
+   was sie verstanden hat, mit dem Zielsatz. Das misst Verstaendlichkeit. */
+function pronounceSheet(ziel, opts){
+  opts = opts || {};
+  const satz = String(ziel || "").trim();
+  const norm = (s)=>NC.deacc(s).toLowerCase().replace(/[^a-zäöüß ]/g, " ").replace(/\s+/g, " ").trim();
+  const status = el("p", { class:"small muted", text:"Erst anhören, dann selbst sprechen." });
+  const gehoert = el("p", { class:"fr", style:"min-height:26px;opacity:.85" });
+  const ergebnis = el("div", { class:"stack", style:"gap:8px" });
+
+  let laeuft = false;
+  const mic = btn("Jetzt sprechen", { cls:"btn primary block", icon:"mic", onclick:async ()=>{
+    if(laeuft){ await NC.dict.stop(); return; }
+    ergebnis.innerHTML = "";
+    gehoert.textContent = "";
+    speech.stop();
+    status.textContent = "Mikrofon wird geöffnet…";
+    let letzter = "";
+    const ok = await NC.dict.start(
+      (t)=>{ gehoert.textContent = t; },
+      (t)=>{ letzter = t; gehoert.textContent = t; bewerten(t); NC.dict.stop(); },
+      (an)=>{
+        laeuft = an;
+        mic.lastChild.textContent = an ? "Fertig" : "Jetzt sprechen";
+        if(an) status.textContent = "Ich höre zu – sprich den Satz.";
+        else if(!letzter && !gehoert.textContent) status.textContent = NC.dict.lastError || "Ich habe nichts gehört.";
+      });
+    if(!ok && !gehoert.textContent){
+      status.textContent = NC.dict.lastError || "Das Mikrofon ist hier nicht verfügbar.";
+    }
+  }});
+
+  function bewerten(gesagt){
+    const a = norm(satz), b = norm(gesagt);
+    if(!a){ return; }
+    const d = NC.lev(a, b);
+    const p = Math.max(0, Math.min(100, Math.round((1 - d / Math.max(a.length, 1)) * 100)));
+    const stufe = p >= 85 ? "ok" : (p >= 62 ? "near" : "no");
+    const titel = p >= 85 ? "Sehr gut verständlich"
+                : (p >= 62 ? "Verständlich, ein paar Wörter gingen unter" : "Nochmal – das kam nicht an");
+    const v = el("div", { class:"verdict " + stufe });
+    const vh = el("div", { class:"vh" });
+    vh.innerHTML = icon(p >= 85 ? "check" : "bulb", 17) + "<span>" + esc(titel) + "</span>";
+    v.appendChild(vh);
+    v.appendChild(el("p", { class:"small", text:"Verständlichkeit: " + p + " %" }));
+    /* Welche Woerter des Zielsatzes kamen nicht an? */
+    const gehoertW = b.split(" ");
+    const zielW = satz.replace(/[’]/g,"'").split(/\s+/).filter(Boolean);
+    const fehlt = zielW.filter(w=>{
+      const n = norm(w);
+      if(!n) return false;
+      return !n.split(" ").every(t=>gehoertW.some(g=>g === t || (t.length >= 6 && NC.lev(g, t) <= 1)));
+    });
+    if(p < 85){
+      v.appendChild(el("p", { class:"tiny muted", style:"margin-top:5px", text:"Verstanden wurde:" }));
+      v.appendChild(el("p", { class:"fr", text: gesagt || "—" }));
+      if(fehlt.length && fehlt.length < zielW.length){
+        const f = el("p", { class:"small", style:"margin-top:5px" });
+        f.innerHTML = "Nicht angekommen: " + fehlt.map(w=>'<mark class="d">'+esc(w.replace(/[.,!?;:]+$/,""))+"</mark>").join(" ");
+        v.appendChild(f);
+      }
+      v.appendChild(el("p", { class:"small", style:"margin-top:5px",
+        text: fehlt.length && fehlt.length < zielW.length
+          ? "Hör dir genau diese Wörter langsam an und sprich den ganzen Satz noch einmal."
+          : "Hör den Satz noch einmal langsam an und sprich ihn gleich danach nach. Sprich lauter als du denkst." }));
+    }
+    ergebnis.appendChild(v);
+    const r = hearRow(satz, "Nochmal anhören");
+    if(r) ergebnis.appendChild(r);
+    status.textContent = "";
+    NC.logAnswer("Sprechen", p >= 70);
+    if(opts.onScore) opts.onScore(p);
+  }
+
+  const kinder = [
+    el("p", { class:"fr", style:"font-size:1.15rem", text:satz }),
+    hearRow(satz, "Vorsprechen lassen"),
+    NC.dict.available() ? mic : banner("Zum Nachsprechen braucht es ein Mikrofon. In Chrome oder Safari klappt das; dort fragt der Browser einmal nach Erlaubnis.", "warn", "mic"),
+    status, gehoert, ergebnis,
+    el("p", { class:"tiny muted", text:"Geprüft wird, ob eine französische Spracherkennung dich versteht. Das ist kein Akzent-Urteil, aber genau das, worauf es im Gespräch ankommt." })
+  ].filter(Boolean);
+  return sheet("Aussprache üben", kinder);
+}
+
+function pronounceBtn(text, label){
+  if(!NC.dict.available()) return null;
+  return btn(label || "Aussprache üben", { cls:"btn sm ghost", icon:"mic", onclick:()=>pronounceSheet(text) });
+}
+
 window.UI = { icon, iconEl, mascot, mascotSVG, card, h, btn, chip, lvlChip, bar, ring, banner,
-              speakBtn, sheet, closeSheet, accentBar, renderQ, Runner, ACCENTS };
+              speakBtn, hearRow, pronounceSheet, pronounceBtn,
+              sheet, closeSheet, accentBar, renderQ, Runner, ACCENTS };
 })();

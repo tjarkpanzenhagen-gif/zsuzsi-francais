@@ -316,7 +316,12 @@ label.field > input, label.field > textarea, label.field > select{font-weight:40
 mark.d{background:color-mix(in srgb, var(--bad) 26%, transparent); border-radius:4px; padding:0 2px; color:inherit}
 mark.g{background:color-mix(in srgb, var(--good) 26%, transparent); border-radius:4px; padding:0 2px; color:inherit}
 
-.accents{display:flex; gap:5px; flex-wrap:wrap}
+.accents{display:flex; gap:5px; flex-wrap:wrap; padding:1px 0 3px}
+/* Am Handy: eine wischbare Zeile statt drei Zeilen, damit die Knoepfe darunter sichtbar bleiben */
+@media (max-width:640px){ .accents{flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch;
+  -webkit-mask-image:linear-gradient(90deg,#000 86%,transparent); mask-image:linear-gradient(90deg,#000 86%,transparent); padding-right:24px} }
+.accents::-webkit-scrollbar{display:none}
+.accents button{flex:0 0 auto}
 .accents button{
   min-width:35px; padding:6px 9px; border-radius:9px; border:1px solid var(--line);
   background:var(--surface-2); cursor:pointer; font-family:var(--font-display); font-size:1.02rem; line-height:1;

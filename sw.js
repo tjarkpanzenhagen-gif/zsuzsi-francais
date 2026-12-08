@@ -1,5 +1,5 @@
 /* Zsuzsi – Service Worker: Offline-Betrieb und Erinnerungen */
-const VERSION = "zsuzsi-v1";
+const VERSION = "zsuzsi-v2";
 const CFG = "zsuzsi-cfg";
 const CFG_KEY = "./__reminder";
 
@@ -42,9 +42,12 @@ self.addEventListener("fetch", e => {
   if (req.mode === "navigate") {
     e.respondWith((async () => {
       try {
-        const net = await fetch(req);
-        const c = await caches.open(VERSION);
-        c.put("./index.html", net.clone());
+        const pre = await e.preloadResponse;
+        const net = pre || await fetch(req);
+        if (net && net.ok) {
+          const c = await caches.open(VERSION);
+          c.put("./index.html", net.clone());
+        }
         return net;
       } catch (err) {
         return (await caches.match("./index.html")) || (await caches.match("./")) || Response.error();
@@ -53,18 +56,22 @@ self.addEventListener("fetch", e => {
     return;
   }
 
+  /* Netz zuerst, damit Verbesserungen sofort ankommen; ohne Netz (oder wenn es
+     zu lange dauert) kommt die gespeicherte Fassung – so laeuft die App offline. */
   e.respondWith((async () => {
-    const hit = await caches.match(req, { ignoreSearch: true });
-    if (hit) return hit;
     try {
-      const net = await fetch(req);
+      const net = await Promise.race([
+        fetch(req),
+        new Promise((_, rej) => setTimeout(() => rej(new Error("langsam")), 4000))
+      ]);
       if (net && net.ok && net.type === "basic") {
         const c = await caches.open(VERSION);
         c.put(req, net.clone());
       }
       return net;
     } catch (err) {
-      return Response.error();
+      const hit = await caches.match(req, { ignoreSearch: true });
+      return hit || Response.error();
     }
   })());
 });

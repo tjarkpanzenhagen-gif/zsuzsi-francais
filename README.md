@@ -9,14 +9,22 @@ liegt in `localStorage`.
 - **Einstufungstest** (22 Aufgaben, aufsteigend) und daraus ein persönlicher Lernplan
 - **Tagesplan**, der sich jeden Tag neu baut: die schwächsten Kompetenzen zuerst,
   Wortschatz fest eingeplant, nie nur Vokabeln
-- **952 Vokabeln** mit Artikel, Plural, weiblicher Form, Beispielsatz und Fallenhinweis
+- **953 Vokabeln** mit Artikel, Plural, weiblicher Form, Beispielsatz und Fallenhinweis
 - **28 Grammatiklektionen** mit Erklärung, Tabellen, Stolpersteinen und 336 Übungen
 - **64 Verben** in sechs Zeiten inklusive passé simple
 - **18 Lesetexte**, **19 Hördialoge**, **16 Rollenspiele**, **123 Tipp- und Fehlerkarten**
-- **Schreibtraining** mit buchstabengenauer Rückmeldung zu Akzenten und Rechtschreibung
+- **Schreibtraining** mit Offline-Prüfung: fehlende oder falsche Akzente, œ, Großschreibung
+  am Satzanfang, klein geschriebene Wochentage und Monate, Apostroph-Pflicht (je ai → j'ai),
+  à le / de le → au / du und das Satzzeichen am Ende. Fehler werden im Text markiert und lassen
+  sich mit einem Tipp übernehmen. Getestet: 0 Fehlalarme auf 2172 App-Sätzen.
 - **Eigene Vokabelliste**, Wiederholungssystem nach SM-2, Streak, Fortschrittsseite
-- Sprachausgabe über die Claude-Stimme oder die des Browsers; Mikrofon und freier
-  KI-Gesprächspartner, wo die Umgebung sie anbietet — sonst blendet die App sie aus
+- **Vorlesen** mit der besten französischen Stimme des Geräts (natürliche Stimmen vor
+  Roboterstimmen), langsames Tempo auf Knopfdruck, Tempo einstellbar
+- **Mikrofon** über die kostenlose Spracherkennung des Browsers (Chrome, Edge, Safari):
+  Antworten im Gespräch einsprechen und **Nachsprechen** mit Verständlichkeitswert und
+  Markierung der Wörter, die nicht angekommen sind
+- Freier KI-Gesprächspartner nur in der Claude-Artefakt-Fassung; auf der Website fällt er
+  weg, weil er laufend Geld kosten würde
 
 ## Aufbau
 

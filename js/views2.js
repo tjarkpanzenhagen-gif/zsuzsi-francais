@@ -132,11 +132,11 @@ V.hoeren = function(host, nav, arg, blockKey){
   }
   function open(d){
     wrap.innerHTML = "";
-    head(wrap, nav, ()=>V.hoeren(clear(host), nav), d.title, d.lines.length+" Repliken", [lvlChip(d.lvl), chip(d.topic)]);
+    head(wrap, nav, ()=>V.hoeren(clear(host), nav), d.title, d.lines.length+" Sätze", [lvlChip(d.lvl), chip(d.topic)]);
     wrap.appendChild(banner(esc(d.intro), null, "ear"));
 
-    if(!NC.speech.available()){
-      wrap.appendChild(banner("Auf diesem Gerät kann ich den Dialog nicht vorlesen. Du kannst ihn trotzdem lesen und die Aufgaben machen – lies ihn am besten laut mit.", "warn", "info"));
+    if(NC.speech.noFrenchVoice()){
+      wrap.appendChild(banner("Auf diesem Gerät finde ich keine französische Stimme. Du kannst den Dialog trotzdem lesen und alle Aufgaben machen – lies ihn am besten laut mit. In Chrome klappt das Vorlesen meist.", "warn", "info"));
     }
     const voices = ["buttery","airy","glassy","rounded"];
     const spMap = {}; (d.speakers||[]).forEach((s,i)=> spMap[s] = voices[i % voices.length]);
@@ -144,11 +144,12 @@ V.hoeren = function(host, nav, arg, blockKey){
     const stateTxt = el("span", { class:"tiny muted" });
     function play(rate){
       stateTxt.textContent = "läuft…";
-      NC.speech.sayLines(d.lines.map(l=>({ text:l.fr, voice: spMap[l.sp] })))
+      NC.speech.sayLines(d.lines.map(l=>({ text:l.fr, voice: spMap[l.sp], rate: rate })))
         .then(()=>{ stateTxt.textContent = "fertig"; });
     }
     if(NC.speech.available()){
       playBox.appendChild(btn("Dialog anhören", { cls:"btn primary", icon:"play", onclick:()=>play(1) }));
+      playBox.appendChild(btn("Langsam", { cls:"btn sm ghost", icon:"play", aria:"Langsam anhören", onclick:()=>play(0.68) }));
       playBox.appendChild(btn("Stopp", { cls:"btn sm ghost", icon:"stop", onclick:()=>{ NC.speech.stop(); stateTxt.textContent=""; } }));
       playBox.appendChild(stateTxt);
       wrap.appendChild(card([ el("p",{class:"small muted",text:"Hör erst zweimal zu, ohne den Text zu lesen."}), playBox ]));
@@ -218,7 +219,7 @@ V.hoeren = function(host, nav, arg, blockKey){
     const st = S.listening[d.id];
     const r = el("button", { class:"listrow", type:"button", onclick:()=>open(d) });
     r.appendChild(ring(st ? (st.pct||1) : 0, 34, ""));
-    r.appendChild(el("div",{class:"meta"},[ el("b",{text:d.title}), el("span",{text:d.topic+" · "+d.lines.length+" Repliken"}) ]));
+    r.appendChild(el("div",{class:"meta"},[ el("b",{text:d.title}), el("span",{text:d.topic+" · "+d.lines.length+" Sätze"}) ]));
     r.appendChild(lvlChip(d.lvl));
     lst.appendChild(r);
   });
@@ -249,11 +250,18 @@ V.sprechen = function(host, nav, arg, blockKey){
     if(r.vocabHelp && r.vocabHelp.length){
       const acc = el("details", { class:"acc" }, [ el("summary",{text:"Wortschatzhilfe"}) ]);
       const b = el("div",{class:"body"});
-      r.vocabHelp.forEach(v=>b.appendChild(el("div",{class:"row"},[ el("b",{class:"fr",text:v.fr}), el("span",{class:"muted small",text:"– "+v.de}) ])));
+      r.vocabHelp.forEach(v=>{
+        const z = el("div",{class:"row"},[ el("b",{class:"fr",text:v.fr}), el("span",{class:"muted small",text:"– "+v.de}), el("div",{class:"spacer"}) ]);
+        if(NC.speech.available()) z.appendChild(btn("",{cls:"btn sm ghost",icon:"volume",aria:"Anhören",onclick:()=>NC.speech.say(v.fr)}));
+        const pb = UI.pronounceBtn(v.fr, "");
+        if(pb){ pb.setAttribute("aria-label","Aussprache üben"); z.appendChild(pb); }
+        b.appendChild(z);
+      });
       acc.appendChild(b); wrap.appendChild(acc);
     }
     const row = el("div", { class:"stack" });
     row.appendChild(btn("Gespräch beginnen", { cls:"btn primary block", icon:"chat", onclick:()=>guided(r) }));
+    row.appendChild(el("p",{class:"tiny muted",text:"So läuft es: Dein Gegenüber sagt einen Satz, du antwortest frei – getippt oder gesprochen. Danach siehst du einen Musterantwortsatz. "+r.steps.length+" Schritte, etwa 5 Minuten."}));
     if(NC.ai.available()){
       row.appendChild(btn("Freies Gespräch mit Zsuzsi", { cls:"btn block", icon:"star", onclick:()=>freeTalk(r) }));
       row.appendChild(el("p",{class:"tiny muted",text:"Im freien Gespräch antwortet dir ein echter Gesprächspartner, der improvisiert. Nichts ist vorgegeben."}));
@@ -279,55 +287,85 @@ V.sprechen = function(host, nav, arg, blockKey){
   function inputRow(onSend, placeholder){
     const ta = el("textarea", { placeholder: placeholder||"Deine Antwort auf Französisch…", rows:"2", style:"min-height:62px" });
     const bar2 = UI.accentBar(ta);
+    const hinweis = el("p", { class:"tiny muted", style:"min-height:16px" });
     const row = el("div", { class:"row" });
     if(NC.dict.available()){
-      let on = false;
-      const mb = btn("Sprechen", { cls:"btn sm", icon:"mic", onclick:async ()=>{
-        if(on){ await NC.dict.stop(); on=false; mb.lastChild.textContent="Sprechen"; return; }
-        const base = ta.value;
+      let an = false, fest = "";
+      const mb = btn("Sprechen statt tippen", { cls:"btn sm", icon:"mic", onclick:async ()=>{
+        if(an){ await NC.dict.stop(); return; }
+        NC.speech.stop();
+        fest = ta.value.trim();
+        hinweis.textContent = "Mikrofon wird geöffnet…";
         const ok = await NC.dict.start(
-          (t)=>{ ta.value = (base?base+" ":"")+t; },
-          (t)=>{ ta.value = (ta.value?ta.value.replace(/\s*$/,"")+" ":"")+t; },
-          (active)=>{ on = active; mb.lastChild.textContent = active ? "Stopp" : "Sprechen"; });
-        if(!ok) mb.style.display = "none";
+          (t)=>{ ta.value = (fest ? fest+" " : "") + t; },
+          (t)=>{ fest = (fest ? fest+" " : "") + t; ta.value = fest; },
+          (aktiv)=>{
+            an = aktiv;
+            mb.lastChild.textContent = aktiv ? "Fertig" : "Sprechen statt tippen";
+            if(aktiv) hinweis.textContent = "Ich höre zu – sprich jetzt auf Französisch.";
+            else hinweis.textContent = NC.dict.lastError || (ta.value.trim() ? "Passt das so? Dann abschicken." : "");
+          });
+        if(!ok && !ta.value.trim()) hinweis.textContent = NC.dict.lastError || "Das Mikrofon klappt hier nicht – tippe deine Antwort einfach.";
       }});
       row.appendChild(mb);
     }
     row.appendChild(el("div",{class:"spacer"}));
-    const send = btn("Senden", { cls:"btn primary", icon:"arrow", onclick:()=>{ const v=ta.value.trim(); if(v){ ta.value=""; onSend(v); } } });
+    const send = btn("Abschicken", { cls:"btn primary", icon:"arrow", onclick:()=>{ const v=ta.value.trim(); if(v){ ta.value=""; hinweis.textContent=""; onSend(v); } else { hinweis.textContent = "Schreib oder sprich zuerst etwas – auch ein halber Satz ist in Ordnung."; } } });
     row.appendChild(send);
     ta.addEventListener("keydown", e=>{ if(e.key==="Enter" && (e.metaKey||e.ctrlKey)){ e.preventDefault(); send.click(); } });
-    const box = el("div", { class:"stack", style:"gap:8px" }, [ ta, bar2, row ]);
+    const box = el("div", { class:"stack", style:"gap:8px" }, [ ta, bar2, row, hinweis ]);
     setTimeout(()=>ta.focus(), 50);
     return { box, ta };
   }
 
   /* --- geführtes Rollenspiel --- */
   function guided(r){
-    const { chat, zone } = chatShell(r, "geführtes Gespräch");
+    const { chat, zone } = chatShell(r, "Gespräch Schritt für Schritt");
+    const fortschritt = el("div", { class:"stack", style:"gap:6px" });
+    wrap.insertBefore(fortschritt, chat);
     let step = 0, score = 0;
+
+    function kopf(){
+      fortschritt.innerHTML = "";
+      fortschritt.appendChild(el("p", { class:"tiny muted",
+        text:"Schritt " + Math.min(step+1, r.steps.length) + " von " + r.steps.length }));
+      fortschritt.appendChild(bar(step / r.steps.length));
+    }
+
     function ask(){
       if(step >= r.steps.length) return finish();
       const s = r.steps[step];
+      kopf();
       bubble(chat, "them", s.partner.fr, s.partner.de);
       if(NC.speech.available() && S.settings.autoSpeak) NC.speech.say(s.partner.fr);
       zone.innerHTML = "";
       const io = inputRow((txt)=>answer(txt, s));
       zone.appendChild(io.box);
+
       const helpers = el("div", { class:"row tight" });
-      if(NC.speech.available()) helpers.appendChild(btn("Nochmal hören", { cls:"btn sm ghost", icon:"volume", onclick:()=>NC.speech.say(s.partner.fr) }));
-      helpers.appendChild(btn("Ich komme nicht weiter", { cls:"btn sm ghost", icon:"bulb", onclick:()=>{
-        sheet("Vorschläge", [
+      if(NC.speech.available()){
+        helpers.appendChild(btn("Nochmal hören", { cls:"btn sm ghost", icon:"volume", onclick:()=>NC.speech.say(s.partner.fr) }));
+        helpers.appendChild(btn("Langsam", { cls:"btn sm ghost", icon:"volume", aria:"Langsam anhören", onclick:()=>NC.speech.say(s.partner.fr, { rate:0.62 }) }));
+      }
+      helpers.appendChild(btn("Ich weiß nicht weiter", { cls:"btn sm ghost", icon:"bulb", onclick:()=>{
+        sheet("So kannst du antworten", [
           s.tip ? banner(esc(s.tip), "warn", "bulb") : null,
+          el("p",{class:"tiny muted",text:"Tippe auf „Übernehmen“, dann steht der Satz in deinem Feld und du kannst ihn ändern."}),
           el("div",{class:"stack",style:"gap:8px"}, (s.suggestions||[]).map(x=>el("div",{class:"card flat"},[
             el("p",{class:"fr",text:x}),
-            el("div",{class:"row"},[ btn("Übernehmen",{cls:"btn sm",onclick:()=>{ io.ta.value = x; closeSheet(); io.ta.focus(); }}),
-                                     NC.speech.available()? speakBtn(x) : null ].filter(Boolean))
+            el("div",{class:"row tight",style:"margin-top:6px"},[
+              btn("Übernehmen",{cls:"btn sm",onclick:()=>{ io.ta.value = x; closeSheet(); io.ta.focus(); }}),
+              NC.speech.available()? btn("Anhören",{cls:"btn sm ghost",icon:"volume",onclick:()=>NC.speech.say(x)}) : null,
+              UI.pronounceBtn(x, "Nachsprechen")
+            ].filter(Boolean))
           ])))
         ].filter(Boolean));
       }}));
       zone.appendChild(helpers);
+      if(step === 0) zone.appendChild(el("p",{class:"tiny muted",
+        text:"Antworte frei – es ist nichts vorgegeben. Wenn du nicht weiterkommst, hol dir einen Vorschlag."}));
     }
+
     function answer(txt, s){
       bubble(chat, "me", txt);
       const low = NC.deacc(txt).toLowerCase();
@@ -348,29 +386,39 @@ V.sprechen = function(host, nav, arg, blockKey){
       }
       if(s.tip) v.appendChild(el("p",{class:"small",text:s.tip}));
       zone.appendChild(v);
-      zone.appendChild(el("div",{class:"row"},[
-        NC.speech.available() && s.suggestions ? speakBtn(s.suggestions[0], "Vorschlag anhören") : null,
-        el("div",{class:"spacer"}),
-        btn("Weiter", { cls:"btn primary", icon:"arrow", onclick:()=>{ step++; ask(); } })
-      ].filter(Boolean)));
+      const nachher = el("div",{class:"row tight"});
+      if(s.suggestions && s.suggestions.length && NC.speech.available()){
+        nachher.appendChild(btn("Vorschlag anhören",{cls:"btn sm ghost",icon:"volume",onclick:()=>NC.speech.say(s.suggestions[0])}));
+        const pb = UI.pronounceBtn(s.suggestions[0], "Nachsprechen");
+        if(pb) nachher.appendChild(pb);
+      }
+      nachher.appendChild(el("div",{class:"spacer"}));
+      nachher.appendChild(btn("Weiter", { cls:"btn primary", icon:"arrow", onclick:()=>{ step++; ask(); } }));
+      zone.appendChild(nachher);
     }
+
     function finish(){
       zone.innerHTML = "";
+      fortschritt.innerHTML = "";
+      fortschritt.appendChild(bar(1));
       S.roleplays[r.id] = { done:true, score, date:NC.today() };
-      S.writing = S.writing || {};
+      S.writing = S.writing || { count:0, done:{} };
       NC.save();
       if(blockKey) NC.finishBlock(blockKey);
       zone.appendChild(card([
         mascot("Gespräch durch. <strong>"+score+" von "+r.steps.length+"</strong> Antworten saßen auf Anhieb.", score>=r.steps.length*0.7?"party":"happy", 56),
         el("p",{class:"small muted",style:"margin-top:10px",text:r.wrapUp}),
         el("div",{class:"row",style:"margin-top:12px"},[
+          btn("Nochmal üben", { cls:"btn", icon:"repeat", onclick:()=>{ step=0; score=0; chat.innerHTML=""; guidedNeustart(r); } }),
           NC.ai.available() ? btn("Dasselbe frei sprechen", { cls:"btn", icon:"star", onclick:()=>freeTalk(r) }) : null,
+          el("div",{class:"spacer"}),
           btn("Fertig", { cls:"btn primary", onclick:()=>nav(blockKey?"start":"sprechen") })
         ].filter(Boolean))
       ]));
     }
     ask();
   }
+  function guidedNeustart(r){ NC.speech.stop(); guided(r); }
 
   /* --- freies Gespräch mit KI --- */
   function freeTalk(r){
@@ -458,9 +506,20 @@ V.sprechen = function(host, nav, arg, blockKey){
 
   wrap.appendChild(el("h1", { text:"Sprechen" }));
   wrap.appendChild(mascot(NC.ai.available()
-    ? "Hier redest du. Entweder geführt, Schritt für Schritt, oder frei mit mir als Gegenüber – da ist nichts vorgegeben."
-    : "Hier redest du. Du bekommst eine Situation, dein Gegenüber sagt etwas, und du antwortest selbst. Vorschläge gibt es nur, wenn du sie holst.", "happy", 54));
-  if(!NC.ai.available()) wrap.appendChild(banner("Das freie KI-Gespräch steht in dieser Ansicht nicht zur Verfügung. Die geführten Rollenspiele funktionieren vollständig.", "warn", "info"));
+    ? "Hier redest du. Entweder Schritt für Schritt durch eine Situation oder frei mit mir als Gegenüber."
+    : "Hier redest du. Du bekommst eine Situation, dein Gegenüber sagt einen Satz, und du antwortest selbst – getippt oder ins Mikrofon. Hilfe gibt es auf Knopfdruck.", "happy", 54));
+  wrap.appendChild(card([
+    el("h4",{text:"Was dich hier erwartet"}),
+    el("ul",{class:"small muted",style:"margin:8px 0 0 18px"},[
+      el("li",{text:"Du hörst oder liest, was dein Gegenüber sagt – auf Wunsch langsam."}),
+      el("li",{text:"Du antwortest frei. Nichts ist vorgeschrieben, auch halbe Sätze zählen."}),
+      el("li",{text:NC.dict.available() ? "Mit „Sprechen statt tippen“ nimmst du dein Mikrofon. Beim Nachsprechen sagt dir die App, ob du verständlich warst." : "Tippen ist hier der Weg; ein Mikrofon findet dieser Browser nicht."}),
+      el("li",{text:"Kommst du nicht weiter, holst du dir mit einem Tipp fertige Sätze."})
+    ])
+  ], "flat"));
+  if(NC.speech.noFrenchVoice())
+    wrap.appendChild(banner("Auf diesem Gerät finde ich keine französische Stimme, daher kann ich nicht vorlesen. Alles andere funktioniert. In Chrome klappt das Vorlesen fast immer.", "warn", "info"));
+  if(!NC.ai.available()) wrap.appendChild(banner("Ein frei improvisierendes KI-Gegenüber gibt es hier nicht – das würde laufend Geld kosten. Die Gespräche unten funktionieren vollständig: Du antwortest frei, ich gebe dir Rückmeldung und Mustersätze.", null, "info"));
   const nr = nextR();
   wrap.appendChild(card([ el("p",{class:"tiny muted",text:"EMPFOHLEN"}), el("h3",{text:nr.title}),
     el("p",{class:"small muted",style:"margin-top:4px",text:nr.setting}),
@@ -469,13 +528,209 @@ V.sprechen = function(host, nav, arg, blockKey){
   D.roleplays.forEach(r=>{
     const st = S.roleplays[r.id];
     const row = el("button",{class:"listrow",type:"button",onclick:()=>intro(r)});
-    row.appendChild(ring(st?1:0, 34, ""));
-    row.appendChild(el("div",{class:"meta"},[ el("b",{text:r.title}), el("span",{text:r.goal}) ]));
+    row.appendChild(ring(st?1:0, 34, st?"✓":""));
+    row.appendChild(el("div",{class:"meta"},[ el("b",{text:r.title}), el("span",{text: st ? "schon geübt · "+r.goal : r.goal}) ]));
     row.appendChild(lvlChip(r.lvl));
     lst.appendChild(row);
   });
   wrap.appendChild(lst);
 };
+
+/* ---------- Offline-Textpruefung ----------
+   Lernt ihr Woerterbuch aus allen franzoesischen Saetzen der App und findet
+   sicher: fehlende oder falsche Akzente, kleine Satzanfaenge, gross
+   geschriebene Wochentage und Monate, fehlende Apostrophe (je ai -> j'ai),
+   nicht verschmolzene Artikel (à le -> au) und fehlende Satzzeichen.
+   Grammatik und Wortwahl beurteilt sie bewusst nicht. */
+let LEX = null;
+/* Vergleichsschluessel: ohne Akzente, Ligaturen aufgeloest (sœur = soeur) */
+function schluessel(w){ return NC.deacc(String(w).replace(/œ/g,"oe").replace(/æ/g,"ae")); }
+function lexikon(){
+  if(LEX) return LEX;
+  const D = window.DATA;
+  const saetze = [];
+  const add = (x)=>{ if(typeof x === "string") saetze.push(x); else if(Array.isArray(x)) x.forEach(add); };
+  (D.vocab||[]).forEach(v=>{ add(v.fr); add(v.w); add(v.pl); add(v.fem); add(v.ex); });
+  (D.verbs||[]).forEach(v=>{ add(v.inf); add(v.pp); add(v.ger);
+    ["present","imparfait","futur","cond","subj","passeSimple","imperatif"].forEach(k=>add(v[k])); });
+  (D.grammar||[]).forEach(g=>{ (g.examples||[]).forEach(e=>add(e.fr)); (g.exercises||[]).forEach(e=>add(e.a)); });
+  (D.texts||[]).forEach(t=>add(t.body));
+  (D.listening||[]).forEach(d=>(d.lines||[]).forEach(l=>add(l.fr)));
+  (D.roleplays||[]).forEach(r=>(r.steps||[]).forEach(s=>{ add(s.partner && s.partner.fr); add(s.suggestions); }));
+  (D.phrases||[]).forEach(p=>add(p.right));
+  const formen = new Set();
+  const ohne = {};
+  const nomen = new Set();
+  saetze.forEach(s=>{
+    String(s).toLowerCase().replace(/[’]/g,"'").split(/[^a-zàâäçéèêëîïôöùûüÿœæ]+/).forEach(w=>{
+      if(!w) return;
+      formen.add(w);
+      const d = schluessel(w);
+      (ohne[d] = ohne[d] || new Set()).add(w);
+    });
+  });
+  const ENDUNGEN = ["e","es","ent","ons","ez","é","ée","és","ées","ais","ait","aient","ions","iez","ant",
+                    "erai","eras","era","erons","erez","eront","erais","erait","erions","eriez","eraient"];
+  const akz = (w)=>{ let n = 0; const d = NC.deacc(w); for(let i=0;i<w.length;i++) if(w[i] !== d[i]) n++; return n; };
+  /* Erzeugte Form nur aufnehmen, wenn sie keine bekannte, staerker akzentuierte
+     Schreibung verdeckt (achete neben achète bleibt draussen, mangé kommt rein). */
+  const neu = (w)=>{
+    if(formen.has(w)) return;
+    const d = schluessel(w);
+    const da = ohne[d];
+    if(da && Array.from(da).some(x=>x !== w && akz(x) >= akz(w))) return;
+    formen.add(w); (ohne[d] = ohne[d] || new Set()).add(w);
+  };
+  Array.from(formen).forEach(w=>{
+    if(w.length > 3 && /er$/.test(w)){
+      let st = w.slice(0, -2);
+      ENDUNGEN.forEach(e=>{
+        /* manger -> mangeons, commencer -> commençons */
+        let stamm = st;
+        if(/^[oa]/.test(e) && /g$/.test(st)) stamm = st + "e";
+        if(/^[oa]/.test(e) && /c$/.test(st)) stamm = st.slice(0,-1) + "ç";
+        neu(stamm + e);
+      });
+    }
+    if(/é$/.test(w)){ neu(w+"e"); neu(w+"s"); neu(w+"es"); }
+  });
+  /* Was in den Beispielsaetzen nach un/une/des/du/au steht, ist ein Nomen oder Adjektiv */
+  saetze.forEach(s=>{
+    const re2 = /\b(?:un|une|des|du|au|aux)\s+([a-zàâäçéèêëîïôöùûüÿœæ]+)/gi;
+    let mm;
+    while((mm = re2.exec(String(s)))) nomen.add(mm[1].toLowerCase());
+  });
+  (D.vocab||[]).forEach(v=>{ if(v.pos === "nom"){ const w = String(v.w||"").toLowerCase(); if(w && w.indexOf(" ") < 0) nomen.add(w); if(v.pl) nomen.add(String(v.pl).toLowerCase()); } });
+  LEX = { formen, ohne, nomen };
+  return LEX;
+}
+
+const TAGE = ["lundi","mardi","mercredi","jeudi","vendredi","samedi","dimanche",
+  "janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+const STUMM_H = ["habit","homme","heure","hiver","hôtel","hotel","histoire","hôpital","hopital","huile","herbe","hier",
+  "honnête","honnete","horrible","humeur","humain","hésit","hesit","heureu","hommage","horaire","hôte","humour","hygiène","hypoth","hébert","héberg"];
+const KEIN_ELISION = ["onze","onzième","oui","ouate","yaourt","yoga","yéyé","uhlan"];
+const ELIDIERT = { je:"j'", me:"m'", te:"t'", se:"s'", le:"l'", la:"l'", ne:"n'", de:"d'", que:"qu'" };
+
+function pruefeText(roh){
+  const L = lexikon();
+  const text = String(roh).replace(/[’]/g, "'");
+  const funde = [];
+  const re = /[A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+/g;
+  const toks = [];
+  let m;
+  while((m = re.exec(text))) toks.push({ w:m[0], i:m.index, e:m.index + m[0].length });
+  const istVokal = (w)=>/^[aeiouyàâäéèêëîïôöûùü]/i.test(w);
+  const stummH = (w)=>{ const l = w.toLowerCase(); return /^h/.test(l) && STUMM_H.some(p=>l.indexOf(p) === 0); };
+  const davor = (t)=>text.slice(0, t.i).replace(/\s+$/, "");
+
+  toks.forEach((t, k)=>{
+    const low = t.w.toLowerCase();
+    const vorher = davor(t);
+    const satzAnfang = vorher === "" || /[.!?…]$/.test(vorher);
+
+    /* 1) Satzanfang gross */
+    if(satzAnfang && t.w[0] === t.w[0].toLowerCase() && t.w[0] !== t.w[0].toUpperCase()){
+      funde.push({ i:t.i, e:t.e, art:"Großschreibung", falsch:t.w, richtig:t.w[0].toUpperCase()+t.w.slice(1),
+                   warum:"Jeder Satz beginnt mit einem Großbuchstaben." });
+      return;
+    }
+    /* 2) Wochentage und Monate klein */
+    if(!satzAnfang && t.w[0] !== t.w[0].toLowerCase() && TAGE.indexOf(low) >= 0){
+      funde.push({ i:t.i, e:t.e, art:"Kleinschreibung", falsch:t.w, richtig:low,
+                   warum:"Wochentage und Monate schreibt man im Französischen klein." });
+      return;
+    }
+    /* 3) Akzente: unbekannte Form, aber mit Akzenten ein bekanntes Wort */
+    if(low.length >= 2 && !L.formen.has(low)){
+      const key = schluessel(low);
+      let kand = L.ohne[key] ? Array.from(L.ohne[key]) : [];
+      /* Einzahl/Mehrzahl: crêpes bekannt, crepe geschrieben -> crêpe */
+      if(!kand.length && L.ohne[key+"s"]) kand = Array.from(L.ohne[key+"s"]).filter(x=>/s$/.test(x)).map(x=>x.slice(0,-1));
+      if(!kand.length && /s$/.test(key) && L.ohne[key.slice(0,-1)]) kand = Array.from(L.ohne[key.slice(0,-1)]).map(x=>x+"s");
+      kand = new Set(kand);
+      if(kand && kand.size){
+        /* Hat sie selbst Akzente gesetzt, melden wir nur, wenn das Woerterbuch eine
+           mindestens ebenso akzentuierte Schreibung kennt. Sonst kennt es das Wort
+           schlicht nicht (z. B. ein seltenes Partizip) – dann lieber schweigen. */
+        const akzN = (w)=>{ const d = NC.deacc(w); let n = 0; for(let q=0;q<w.length;q++) if(w[q] !== d[q]) n++; return n; };
+        const eigene = akzN(low);
+        const lig = (w)=>(w.match(/[œæ]/g)||[]).length;
+        let vorschlag = Array.from(kand).filter(x=>x !== low && (akzN(x) + lig(x)) >= eigene && (akzN(x) + lig(x)) > 0);
+        /* Nach avoir/être steht das Partizip: nous avons achete -> acheté */
+        const vor = toks[k-1] ? toks[k-1].w.toLowerCase() : "";
+        if(vorschlag.length > 1 && /^(ai|as|a|avons|avez|ont|suis|es|est|sommes|êtes|etes|sont|été|ete|avait|avais|étais|était|etait)$/.test(vor)){
+          const pz = vorschlag.filter(x=>/é(e|s|es)?$/.test(x));
+          if(pz.length === 1) vorschlag = pz;
+        }
+        vorschlag = vorschlag.slice(0, 3);
+        if(vorschlag.length){
+          const gross = t.w[0] !== t.w[0].toLowerCase();
+          vorschlag = vorschlag.map(x=>gross ? x[0].toUpperCase()+x.slice(1) : x);
+          const hatteAkzent = NC.deacc(low) !== low;
+          const nurLigatur = vorschlag.every(x=>/[œæ]/.test(x) && x.replace(/œ/g,"oe").replace(/æ/g,"ae") === low);
+          if(nurLigatur){
+            funde.push({ i:t.i, e:t.e, art:"Schreibweise", falsch:t.w, richtig:vorschlag.join(" oder "),
+                         warum:"o und e werden hier zu œ verbunden. Du findest œ in der Zeichenleiste unter dem Textfeld." });
+            return;
+          }
+          funde.push({ i:t.i, e:t.e, art: hatteAkzent ? "Akzent falsch" : "Akzent fehlt", falsch:t.w,
+                       richtig: vorschlag.join(" oder "),
+                       warum: hatteAkzent ? "Der Akzent sitzt falsch oder zeigt in die falsche Richtung."
+                                          : "Ohne Akzent ist das ein Rechtschreibfehler – in der Prüfung zählt er voll." });
+        }
+      }
+    }
+    /* 4) Apostroph-Pflicht */
+    const n = toks[k+1];
+    if(n && /^\s+$/.test(text.slice(t.e, n.i))){
+      const nl = n.w.toLowerCase();
+      const zeichenDavor = text[t.i-1] || " ";
+      if(zeichenDavor !== "-" && zeichenDavor !== "'"){
+        if(ELIDIERT[low] && (istVokal(nl) || stummH(nl)) && KEIN_ELISION.indexOf(nl) < 0
+           && !(low === "la" && nl === "une")){
+          const richtig = (t.w[0] !== low[0] ? ELIDIERT[low][0].toUpperCase()+ELIDIERT[low].slice(1) : ELIDIERT[low]) + n.w;
+          funde.push({ i:t.i, e:n.e, art:"Apostroph", falsch:t.w+" "+n.w, richtig,
+                       warum:"Vor Vokal oder stummem h fällt das e bzw. a weg und wird zum Apostroph." });
+        }else if(low === "ce" && /^(est|était|etait)$/.test(nl)){
+          funde.push({ i:t.i, e:n.e, art:"Apostroph", falsch:t.w+" "+n.w, richtig:(t.w[0]==="C"?"C'":"c'")+n.w,
+                       warum:"ce + est wird immer zu c'est." });
+        }else if(low === "si" && /^ils?$/.test(nl)){
+          funde.push({ i:t.i, e:n.e, art:"Apostroph", falsch:t.w+" "+n.w, richtig:(t.w[0]==="S"?"S'":"s'")+n.w,
+                       warum:"si + il wird zu s'il (aber: si elle bleibt)." });
+        }
+        /* 5) à le / de le vor einem Nomen */
+        const nn = toks[k+2];
+        if((low === "à" || low === "de") && (nl === "le" || nl === "les") && nn && L.nomen.has(nn.w.toLowerCase())
+           && /^\s+$/.test(text.slice(n.e, nn.i))){
+          const ziel = low === "de" ? (nl === "le" ? "du" : "des") : (nl === "le" ? "au" : "aux");
+          funde.push({ i:t.i, e:n.e, art:"Verschmelzung", falsch:t.w+" "+n.w, richtig:ziel,
+                       warum:low+" + "+nl+" verschmilzt immer zu "+ziel+"." });
+        }
+      }
+    }
+  });
+
+  /* 6) Satzzeichen am Ende der letzten echten Satzzeile
+        (Gruss und Unterschrift unter einem Brief brauchen keinen Punkt) */
+  const zeilen = text.replace(/\s+$/, "").split("\n");
+  for(let z = zeilen.length - 1; z >= 0; z--){
+    const zl = zeilen[z].trim();
+    if(!zl) continue;
+    const wz = zl.split(/\s+/).length;
+    if(wz < 3 || /,$/.test(zl) || (wz <= 4 && zl.indexOf(",") >= 0)) continue;   /* Gruss, Unterschrift */
+    if(!/[.!?…»"]$/.test(zl)){
+      const bis = text.split("\n").slice(0, z).join("\n").length + (z ? 1 : 0) + zeilen[z].replace(/\s+$/, "").length;
+      funde.push({ i:bis, e:bis, art:"Satzzeichen", falsch:"…"+zl.slice(-14), richtig:"…"+zl.slice(-14)+".",
+                   warum:"Dieser Satz braucht am Ende noch einen Punkt." , zeile:z });
+    }
+    break;
+  }
+  /* doppelte Meldungen an derselben Stelle zusammenfassen */
+  const gesehen = {};
+  return funde.filter(f=>{ const key = f.i+":"+f.art; if(gesehen[key]) return false; gesehen[key] = 1; return true; })
+              .sort((a,b)=>a.i-b.i);
+}
 
 /* =================== SCHREIBEN =================== */
 function writingTasks(){
@@ -489,6 +744,7 @@ function writingTasks(){
   return out;
 }
 V.schreiben = function(host, nav, arg, blockKey){
+  V.schreiben.pruefe = pruefeText;
   const wrap = el("div",{class:"wrap"}); host.appendChild(wrap);
   const tasks = writingTasks();
   S.writing = S.writing || { count:0, done:{} };
@@ -511,7 +767,7 @@ V.schreiben = function(host, nav, arg, blockKey){
     const out = el("div",{class:"stack"});
     wrap.appendChild(out);
     const row = el("div",{class:"row"});
-    row.appendChild(btn(NC.ai.available() ? "Korrigieren lassen" : "Selbst prüfen", { cls:"btn primary", icon:"check", onclick:()=>correct(t, ta, out) }));
+    row.appendChild(btn(NC.ai.available() ? "Korrigieren lassen" : "Text prüfen", { cls:"btn primary", icon:"check", onclick:()=>correct(t, ta, out) }));
     row.appendChild(el("div",{class:"spacer"}));
     row.appendChild(btn("Als erledigt zählen", { cls:"btn ghost", onclick:()=>save(t, ta) }));
     wrap.appendChild(row);
@@ -542,36 +798,70 @@ V.schreiben = function(host, nav, arg, blockKey){
         out.appendChild(box);
       }catch(e){
         out.innerHTML = "";
-        out.appendChild(banner("Die Korrektur klappt gerade nicht. Nutz so lange die Selbstprüfung unten.", "warn", "info"));
-        out.appendChild(selfCheck(txt));
+        out.appendChild(banner("Die Korrektur klappt gerade nicht. Nutz so lange die Prüfung unten.", "warn", "info"));
+        out.appendChild(selfCheck(txt, ta, ()=>correct(t, ta, out)));
       }
     }else{
-      out.appendChild(selfCheck(txt));
+      out.appendChild(selfCheck(txt, ta, ()=>correct(t, ta, out)));
     }
     out.appendChild(el("div",{class:"row"},[ btn("Erledigt", { cls:"btn primary", onclick:()=>save(t, ta) }) ]));
   }
-  function selfCheck(txt){
-    const checks = [
-      ["Stehen alle Akzente? Prüfe besonders é, è und à.", /[éèêàçù]/.test(txt)],
-      ["Beginnt jeder Satz groß und endet mit einem Satzzeichen?", /[.!?]\s*$/.test(txt.trim())],
-      ["Hast du mindestens zwei Verbindungswörter benutzt (d'abord, ensuite, parce que, cependant)?",
-       /(d'abord|ensuite|enfin|parce que|cependant|pourtant|donc|puis|car|mais)/i.test(txt)],
-      ["Stimmen die Artikel? Jedes Nomen braucht le, la, un, une, du oder des.", /\b(le|la|les|un|une|des|du)\b/i.test(txt)],
-      ["Passen die Partizipien bei être (elle est allée, nous sommes partis)?", true],
-      ["Hast du beim Lesen laut vorgelesen? Das findet die meisten Fehler.", true]
-    ];
-    const c = card([ el("h3",{text:"Selbstprüfung"}),
-      el("p",{class:"small muted",style:"margin-top:4px",text:"Geh die Punkte durch, bevor du den Text abhakst."}) ]);
-    const lst = el("div",{class:"stack",style:"gap:8px; margin-top:10px"});
-    checks.forEach(([q, auto])=>{
-      const id = "sc"+Math.random().toString(36).slice(2,8);
-      const row = el("label",{class:"row",style:"gap:9px; align-items:flex-start; cursor:pointer"});
-      const cb = el("input",{type:"checkbox", id, style:"width:auto; margin-top:3px"});
-      if(auto) cb.checked = true;
-      row.appendChild(cb); row.appendChild(el("span",{class:"small",text:q}));
-      lst.appendChild(row);
+  function markiere(txt, funde){
+    let html = "", pos = 0;
+    funde.forEach(f=>{
+      if(f.i < pos || f.i >= txt.length) return;
+      html += esc(txt.slice(pos, f.i)) + '<mark class="d">' + esc(txt.slice(f.i, f.e)) + "</mark>";
+      pos = f.e;
     });
-    c.appendChild(lst);
+    return html + esc(txt.slice(pos));
+  }
+  function selfCheck(txt, ta, nochmal){
+    const funde = pruefeText(txt);
+    const c = card([]);
+    if(!funde.length){
+      c.appendChild(mascot("Keine Akzent-, Groß- oder Apostrophfehler gefunden. Sauber geschrieben!", "party", 50));
+    }else{
+      c.appendChild(el("h3",{text: funde.length+" "+NC.plural(funde.length,"Stelle","Stellen")+" zum Verbessern"}));
+      c.appendChild(el("p",{class:"small muted",style:"margin-top:3px",text:"Rot markiert ist, was nicht stimmt. Mit „Übernehmen“ wird es in deinem Text korrigiert."}));
+      const vor = el("p",{class:"fr",style:"margin-top:10px; line-height:1.75"});
+      vor.innerHTML = markiere(txt, funde);
+      c.appendChild(vor);
+      const lst = el("div",{class:"stack",style:"gap:8px; margin-top:12px"});
+      funde.forEach(f=>{
+        const eindeutig = f.richtig.indexOf(" oder ") < 0;
+        const zeile = el("div",{class:"card flat"},[
+          el("div",{class:"row tight"},[ chip(f.art) ]),
+          el("p",{class:"fr",style:"margin-top:6px",html:"<s>"+esc(f.falsch)+"</s> → <b>"+esc(f.richtig)+"</b>"}),
+          el("p",{class:"small muted",style:"margin-top:3px",text:f.warum})
+        ]);
+        if(eindeutig && ta){
+          zeile.appendChild(el("div",{class:"row",style:"margin-top:8px"},[ btn("Übernehmen",{cls:"btn sm",icon:"check",onclick:()=>{
+            if(ta.value.replace(/[’]/g,"'") !== txt.replace(/[’]/g,"'")){ nochmal && nochmal(); return; }
+            if(f.art === "Satzzeichen") ta.value = ta.value.slice(0, f.i) + "." + ta.value.slice(f.i);
+            else ta.value = ta.value.slice(0, f.i) + f.richtig + ta.value.slice(f.e);
+            ta.dispatchEvent(new Event("input"));
+            nochmal && nochmal();
+          }}) ]));
+        }else if(ta){
+          zeile.appendChild(el("p",{class:"tiny muted",style:"margin-top:6px",text:"Welche Form passt, hängt vom Satz ab – entscheide selbst und bessere im Text aus."}));
+        }
+        lst.appendChild(zeile);
+      });
+      c.appendChild(lst);
+    }
+    const sel = el("div",{class:"stack",style:"gap:8px; margin-top:14px"});
+    sel.appendChild(el("h4",{text:"Das prüfst du selbst"}));
+    [ "Passen die Partizipien bei être? (elle est allée, nous sommes partis)",
+      "Stimmen Artikel und Geschlecht? (la maison, le livre)",
+      "Passt die Zeitform? Erzählung: passé composé und imparfait.",
+      "Lies den Text einmal laut vor – dabei fallen die meisten Fehler auf." ].forEach(q=>{
+      const row = el("label",{class:"row",style:"gap:9px; align-items:flex-start; cursor:pointer"});
+      row.appendChild(el("input",{type:"checkbox", style:"width:auto; margin-top:3px"}));
+      row.appendChild(el("span",{class:"small",text:q}));
+      sel.appendChild(row);
+    });
+    sel.appendChild(el("p",{class:"tiny muted",text:"Die automatische Prüfung findet Akzente, Großschreibung, Apostrophe und à le/de le sicher. Grammatik und Wortwahl beurteilt sie nicht."}));
+    c.appendChild(sel);
     return c;
   }
   function save(t, ta){
@@ -591,13 +881,20 @@ V.schreiben = function(host, nav, arg, blockKey){
     open(t); return;
   }
   wrap.appendChild(el("h1",{text:"Schreiben"}));
-  wrap.appendChild(mascot("Schreiben ist die ehrlichste Übung: Hier siehst du sofort, was wirklich sitzt. "+(NC.ai.available()?"Ich korrigiere dir jeden Text.":"Du bekommst eine Prüfliste für jeden Text."), "calm", 54));
+  wrap.appendChild(mascot("Schreiben ist die ehrlichste Übung: Hier siehst du sofort, was wirklich sitzt. "+(NC.ai.available()?"Ich korrigiere dir jeden Text.":"Ich prüfe jeden Text auf Akzente, Großschreibung und Apostrophe und zeige dir genau, wo es hakt."), "calm", 54));
   const done = S.writing.done || {};
-  wrap.appendChild(el("p",{class:"small muted",text:(S.writing.count||0)+" Texte geschrieben · Ziel bis zum Studium: 60"}));
+  const anz = S.writing.count||0;
+  wrap.appendChild(el("p",{class:"small muted",text:anz+" "+NC.plural(anz,"Text","Texte")+" geschrieben · Ziel bis zum Studium: 60"}));
+  const rank = NC.userRank();
+  const empf = tasks.find(x => !done[x.id] && NC.levelRank(x.lvl) <= rank+1) || tasks.find(x => !done[x.id]) || tasks[0];
+  if(empf) wrap.appendChild(card([ el("p",{class:"tiny muted",text:"EMPFOHLEN"}),
+    el("p",{style:"margin-top:4px; font-weight:600",text:empf.prompt}),
+    el("p",{class:"small muted",style:"margin-top:4px",text:empf.from+" · "+empf.title}),
+    el("div",{class:"row",style:"margin-top:12px"},[ btn("Aufgabe öffnen",{cls:"btn primary",icon:"arrow",onclick:()=>open(empf)}) ]) ], "pop"));
   const lst = el("div",{class:"stack",style:"gap:7px"});
   tasks.forEach(t=>{
     const r = el("button",{class:"listrow",type:"button",onclick:()=>open(t)});
-    r.appendChild(ring(done[t.id]?1:0, 34, ""));
+    r.appendChild(ring(done[t.id]?1:0, 34, done[t.id]?"✓":""));
     r.appendChild(el("div",{class:"meta"},[ el("b",{text:t.prompt.slice(0,70)+(t.prompt.length>70?"…":"")}), el("span",{text:t.from+" · "+t.title}) ]));
     r.appendChild(lvlChip(t.lvl));
     lst.appendChild(r);
@@ -749,7 +1046,7 @@ V.fortschritt = function(host, nav){
   /* Statistik */
   const days = Object.keys(S.streak.days).length;
   wrap.appendChild(el("div",{class:"grid3"},[
-    tile(String(NC.currentStreak()), "Tage am Stück"),
+    tile(String(NC.currentStreak()), NC.plural(NC.currentStreak(),"Tag","Tage")+" am Stück"),
     tile(String(days), "Lerntage gesamt"),
     tile(Math.round(S.stats.minutes)+"", "Minuten gelernt"),
     tile(String(S.stats.answers), "Antworten gegeben"),
@@ -902,6 +1199,43 @@ V.einstellungen = function(host, nav){
       el("label",{class:"row",style:"cursor:pointer"},[ autos, el("span",{class:"small",text:"Im Gespräch automatisch vorlesen"}) ]),
       el("label",{class:"field"},[ document.createTextNode("Darstellung"), theme ])
     ])]));
+
+  /* Stimme */
+  const tempo = el("select",{},[
+    el("option",{value:"0.7",text:"Langsam – zum Mitsprechen"}),
+    el("option",{value:"0.85",text:"Ruhig"}),
+    el("option",{value:"0.92",text:"Normal (empfohlen)"}),
+    el("option",{value:"1.05",text:"Zügig – wie Muttersprachler"})
+  ]);
+  tempo.value = String(S.settings.speechRate || 0.92);
+  tempo.addEventListener("change",()=>{ S.settings.speechRate = parseFloat(tempo.value); NC.save();
+    NC.speech.say("Bonjour, je m'appelle Zsuzsi. On commence ?"); });
+  const stimmName = el("p",{class:"tiny muted"});
+  function zeigeStimme(){
+    if(NC.speech.claudeTTS){ stimmName.textContent = "Stimme: die eingebaute Vorlesestimme."; return; }
+    const v = NC.speech.frVoice;
+    stimmName.textContent = v ? "Stimme: " + v.name + " (" + v.lang + ")"
+                              : "Auf diesem Gerät ist keine französische Stimme installiert.";
+  }
+  zeigeStimme();
+  const stimmKarte = [ el("h3",{text:"Vorlesen"}),
+    el("p",{class:"small muted",style:"margin-top:5px",text:"Vorgelesen wird mit der Stimme, die dein Gerät mitbringt. Das kostet nichts. Manche besonders gute Stimmen (etwa die von Google in Chrome) brauchen dafür Internet."}),
+    el("div",{class:"stack",style:"gap:11px; margin-top:11px"},[
+      el("label",{class:"field"},[ document.createTextNode("Sprechtempo"), tempo ]),
+      el("div",{class:"row tight"},[
+        btn("Stimme testen",{cls:"btn sm",icon:"volume",onclick:()=>{ NC.speech.loadVoices(); zeigeStimme();
+          NC.speech.say("Bonjour ! Je voudrais un croissant et un café, s'il vous plaît."); }}),
+        btn("Stopp",{cls:"btn sm ghost",icon:"stop",onclick:()=>NC.speech.stop()})
+      ]),
+      stimmName
+    ])];
+  if(NC.speech.noFrenchVoice())
+    stimmKarte.push(banner("Keine französische Stimme gefunden. Am Handy kommt sie meist über Chrome oder über die Systemeinstellungen (Sprachausgabe → Französisch herunterladen). Alles andere in der App funktioniert ohne sie.", "warn", "info"));
+  if(NC.dict.available())
+    stimmKarte.push(el("p",{class:"tiny muted",text:"Mikrofon: vorhanden. Beim Nachsprechen prüft die App, ob eine französische Spracherkennung dich versteht. Die Erkennung macht dein Browser – in Chrome über Google, daher braucht sie Internet. Die App selbst speichert keine Aufnahmen."}));
+  else
+    stimmKarte.push(el("p",{class:"tiny muted",text:"Mikrofon: dieser Browser kann nicht zuhören. In Chrome oder Safari funktioniert das Nachsprechen."}));
+  wrap.appendChild(card(stimmKarte));
 
   /* Daten */
   wrap.appendChild(card([ el("h3",{text:"Deine Daten"}),

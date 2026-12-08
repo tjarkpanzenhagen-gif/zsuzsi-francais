@@ -43,7 +43,7 @@ const DEFAULTS = () => ({
   created: today(),
   profile: { name:"", level:"A2", target:"B1", goals:[], dailyMin:30, reminder:"20:00",
              startDate: today(), examDate:"", placed:false, placement:null, placementSeen:[] },
-  settings: { theme:"auto", strictAccents:true, autoSpeak:true, notify:false, showSuggestions:true },
+  settings: { theme:"auto", strictAccents:true, autoSpeak:true, notify:false, showSuggestions:true, speechRate:0.92 },
   srs: {},
   skills: {},            /* skill -> {hits:[{d,ok}], xp} */
   grammar: {},           /* lessonId -> {attempts, correct, mastery, last, done} */
@@ -316,9 +316,43 @@ function streakAlive(){
 function currentStreak(){ return streakAlive() ? S.streak.current : 0; }
 function minutesToday(){ return Math.round(S.streak.days[today()] || 0); }
 
-/* ---------- Sprachausgabe ---------- */
+/* ---------- Sprachausgabe ----------
+   Vollstaendig kostenlos: zuerst die Artefakt-Stimme (falls vorhanden),
+   sonst die beste franzoesische Systemstimme des Geraets.
+   Enthaelt die ueblichen Gegenmittel gegen die Aussetzer von Chrome und iOS. */
 const speech = {
   claudeTTS: null, ready:false, voices:[], frVoice:null, speaking:false, onstate:null,
+  primed:false, seq:0, lineToken:0, timer:null, noVoiceWarned:false,
+
+  /* Stimmen bewerten: natuerlich klingende zuerst, Roboterstimmen zuletzt */
+  score(v){
+    const n = (v.name||"") + " " + (v.voiceURI||"");
+    const lang = (v.lang||"").replace("_","-");
+    if(!/^fr/i.test(lang)) return -1000;
+    let s = 0;
+    if(/^fr-FR/i.test(lang)) s += 30;
+    else if(/^fr-CA/i.test(lang)) s += 10;
+    else s += 5;
+    if(/natural|neural/i.test(n)) s += 60;
+    if(/google/i.test(n)) s += 45;
+    if(/premium|enhanced|siri/i.test(n)) s += 35;
+    if(/thomas|amélie|amelie|audrey|aurélie|aurelie|marie|jacques|chantal|denise|henri|paul|julie|rémy|remy|vivienne/i.test(n)) s += 22;
+    if(v.localService === false) s += 8;
+    if(/compact|espeak|pico|festival|eloquence|flite|mbrola/i.test(n)) s -= 120;
+    return s;
+  },
+  loadVoices(){
+    if(!window.speechSynthesis) return;
+    try{
+      const list = window.speechSynthesis.getVoices() || [];
+      if(!list.length) return;
+      speech.voices = list;
+      let best = null, bestS = -999;
+      list.forEach(v=>{ const s = speech.score(v); if(s > bestS && s > -500){ bestS = s; best = v; } });
+      speech.frVoice = best;
+    }catch(e){}
+  },
+
   async init(){
     try{
       if(window.claude && window.claude.use){
@@ -328,38 +362,124 @@ const speech = {
     }catch(e){}
     try{
       if(window.speechSynthesis){
-        const load = ()=>{ speech.voices = window.speechSynthesis.getVoices()||[];
-          speech.frVoice = speech.voices.find(v=>/^fr/i.test(v.lang)) || null; };
-        load(); window.speechSynthesis.onvoiceschanged = load;
+        speech.loadVoices();
+        window.speechSynthesis.onvoiceschanged = speech.loadVoices;
+        /* Chrome liefert die Liste erst verzoegert: ein paar Mal nachfragen */
+        let tries = 0;
+        const poll = setInterval(()=>{ speech.loadVoices(); if(++tries > 12 || speech.frVoice) clearInterval(poll); }, 250);
+        /* iOS verlangt, dass die erste Ausgabe in einer echten Nutzeraktion startet */
+        const prime = ()=>{
+          if(speech.primed) return;
+          speech.primed = true;
+          try{
+            const u = new SpeechSynthesisUtterance(" ");
+            u.volume = 0; u.lang = "fr-FR";
+            window.speechSynthesis.speak(u);
+          }catch(e){}
+          document.removeEventListener("pointerdown", prime, true);
+          document.removeEventListener("keydown", prime, true);
+        };
+        document.addEventListener("pointerdown", prime, true);
+        document.addEventListener("keydown", prime, true);
       }
     }catch(e){}
     speech.ready = true;
   },
-  available(){ return !!(speech.claudeTTS || (window.speechSynthesis && speech.frVoice)); },
-  async say(text, opts){
-    opts = opts || {};
-    const txt = String(text||"").slice(0, 1900);
-    if(!txt) return;
-    speech.stop();
-    if(speech.claudeTTS){
-      try{
-        speech.speaking = true; speech.onstate && speech.onstate(true);
-        await speech.claudeTTS.speak(txt, { language:"fr", rate: opts.rate || 1 });
-        speech.speaking = false; speech.onstate && speech.onstate(false);
-        return;
-      }catch(e){ speech.speaking = false; speech.onstate && speech.onstate(false); }
-    }
-    try{
-      if(window.speechSynthesis){
-        const u = new SpeechSynthesisUtterance(txt);
-        u.lang = "fr-FR"; u.rate = opts.rate || 0.95;
-        if(speech.frVoice) u.voice = speech.frVoice;
-        u.onstart = ()=>{ speech.speaking = true; speech.onstate && speech.onstate(true); };
-        u.onend = u.onerror = ()=>{ speech.speaking = false; speech.onstate && speech.onstate(false); };
-        window.speechSynthesis.speak(u);
+
+  /* Buttons sollen immer da sein, solange der Browser ueberhaupt vorlesen kann */
+  available(){ return !!(speech.claudeTTS || (typeof window !== "undefined" && !!window.speechSynthesis)); },
+  /* true, wenn wirklich eine franzoesische Stimme installiert ist */
+  frenchVoiceReady(){ return !!(speech.claudeTTS || speech.frVoice); },
+  /* Nur warnen, wenn das Geraet Stimmen geladen hat und keine franzoesische dabei ist
+     (Stimmen laden in Chrome verzoegert – vorher keine Fehlwarnung) */
+  noFrenchVoice(){ return !speech.claudeTTS && speech.voices.length > 0 && !speech.frVoice; },
+
+  /* Lange Texte in Sinnabschnitte schneiden: Chrome bricht lange Aeusserungen ab */
+  chunks(txt){
+    const t = String(txt).replace(/\s+/g," ").trim();
+    const satz = [];
+    let cur = "";
+    for(let i=0; i<t.length; i++){
+      cur += t[i];
+      if(".!?\u2026:;".indexOf(t[i]) >= 0 && (i+1 >= t.length || t[i+1] === " ")){
+        satz.push(cur.trim()); cur = "";
       }
-    }catch(e){}
+    }
+    if(cur.trim()) satz.push(cur.trim());
+    const out = []; let b = "";
+    satz.forEach(p=>{
+      if((b + " " + p).trim().length > 170 && b){ out.push(b.trim()); b = p; }
+      else b = (b ? b + " " : "") + p;
+    });
+    if(b.trim()) out.push(b.trim());
+    return out.length ? out : [t];
   },
+
+  rate(opts){
+    const base = (S && S.settings && typeof S.settings.speechRate === "number") ? S.settings.speechRate : 0.92;
+    const r = (opts && opts.rate) ? opts.rate : base;
+    return Math.max(0.5, Math.min(1.3, r));
+  },
+
+  say(text, opts){
+    opts = opts || {};
+    const txt = String(text==null?"":text).replace(/\s+/g," ").trim().slice(0, 2400);
+    if(!txt) return Promise.resolve();
+    if(speech.claudeTTS){
+      speech.stop();
+      speech.speaking = true; speech.onstate && speech.onstate(true);
+      return speech.claudeTTS.speak(txt, { language:"fr", rate: speech.rate(opts) })
+        .then(()=>{ speech.speaking = false; speech.onstate && speech.onstate(false); })
+        .catch(()=>{ speech.speaking = false; speech.onstate && speech.onstate(false); });
+    }
+    if(!window.speechSynthesis) return Promise.resolve();
+
+    const mySeq = ++speech.seq;
+    const wasSpeaking = speech.speaking || window.speechSynthesis.speaking || window.speechSynthesis.pending;
+    speech.clearTimer();
+    try{ window.speechSynthesis.cancel(); }catch(e){}
+
+    const list = speech.chunks(txt);
+    const rate = speech.rate(opts);
+
+    return new Promise(res=>{
+      let i = 0;
+      const fertig = ()=>{
+        if(mySeq !== speech.seq) return;
+        speech.clearTimer();
+        speech.speaking = false; speech.onstate && speech.onstate(false);
+        res();
+      };
+      const nextOne = ()=>{
+        if(mySeq !== speech.seq) return;
+        if(i >= list.length){ fertig(); return; }
+        const part = list[i++];
+        let u;
+        try{ u = new SpeechSynthesisUtterance(part); }catch(e){ fertig(); return; }
+        u.lang = (speech.frVoice && speech.frVoice.lang) || "fr-FR";
+        u.rate = rate; u.pitch = 1; u.volume = 1;
+        if(speech.frVoice) u.voice = speech.frVoice;
+        let weiter = false;
+        const go = ()=>{ if(weiter) return; weiter = true; speech.clearTimer(); nextOne(); };
+        u.onstart = ()=>{ if(mySeq !== speech.seq) return; if(!speech.speaking){ speech.speaking = true; speech.onstate && speech.onstate(true); } };
+        u.onend = go;
+        u.onerror = go;
+        /* Notbremse: wenn der Browser still bleibt, trotzdem weitermachen */
+        speech.timer = setTimeout(go, 2500 + part.length * 95 / rate);
+        try{
+          window.speechSynthesis.speak(u);
+          /* Chrome bleibt gelegentlich im Pausenzustand haengen */
+          if(window.speechSynthesis.paused) window.speechSynthesis.resume();
+        }catch(e){ go(); }
+      };
+      /* Direkt nach cancel() verschluckt Chrome die naechste Ausgabe; iOS braucht
+         dagegen den synchronen Aufruf in der Nutzeraktion. Daher nur warten,
+         wenn wirklich etwas abgebrochen wurde. */
+      if(wasSpeaking) setTimeout(nextOne, 130); else nextOne();
+    });
+  },
+
+  /* Dialoge: Zeile fuer Zeile, mit kurzer Pause zwischen den Sprechern */
   async sayLines(lines){
     if(speech.claudeTTS && speech.claudeTTS.speak){
       try{
@@ -369,33 +489,109 @@ const speech = {
         return;
       }catch(e){ speech.speaking=false; speech.onstate && speech.onstate(false); }
     }
-    for(const l of lines){ await new Promise(res=>{ speech.say(l.text).then(res); setTimeout(res, Math.max(1500, l.text.length*75)); }); }
+    const token = ++speech.lineToken;
+    for(const l of lines){
+      if(token !== speech.lineToken) return;
+      await speech.say(l.text, l.rate ? { rate:l.rate } : null);
+      if(token !== speech.lineToken) return;
+      await new Promise(r=>setTimeout(r, 420));
+    }
   },
+
+  clearTimer(){ if(speech.timer){ clearTimeout(speech.timer); speech.timer = null; } },
   stop(){
+    speech.seq++; speech.lineToken++;
+    speech.clearTimer();
     try{ speech.claudeTTS && speech.claudeTTS.stop && speech.claudeTTS.stop(); }catch(e){}
     try{ window.speechSynthesis && window.speechSynthesis.cancel(); }catch(e){}
     speech.speaking = false; speech.onstate && speech.onstate(false);
   }
 };
 
-/* ---------- Diktat (Mikrofon) ---------- */
+/* ---------- Diktat (Mikrofon) ----------
+   Erst die Artefakt-Diktierfunktion, sonst die kostenlose Spracherkennung
+   des Browsers (Chrome, Edge, Safari). Kostet nie etwas. */
 const dict = {
-  api:null, active:false,
+  api:null, rec:null, active:false, lastError:"", kind:"", onState:null,
   async init(){
     try{ if(window.claude && window.claude.use){ dict.api = await window.claude.use("dictation"); } }catch(e){}
+    if(dict.api){ dict.kind = "claude"; return; }
+    const R = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if(R) dict.kind = "browser";
   },
-  available(){ return !!dict.api; },
+  available(){ return dict.kind === "claude" || dict.kind === "browser"; },
+
+  setActive(an){
+    if(dict.active === an) return;
+    dict.active = an;
+    try{ dict.onState && dict.onState(an); }catch(e){}
+  },
+
+  /* Gibt false zurueck, wenn das Mikrofon nicht nutzbar ist. lastError erklaert warum. */
   async start(onPartial, onFinal, onState){
-    if(!dict.api) return false;
-    try{
-      dict.api.onPartial && dict.api.onPartial(({text})=>onPartial && onPartial(text));
-      dict.api.onFinal   && dict.api.onFinal(({text})=>onFinal && onFinal(text));
-      dict.api.onState   && dict.api.onState(({state})=>{ dict.active = state==="listening"; onState && onState(dict.active); });
-      await dict.api.start();
-      return true;
-    }catch(e){ return false; }
+    dict.lastError = "";
+    await dict.stop();
+    dict.onState = onState || null;
+    if(dict.api){
+      try{
+        dict.api.onPartial && dict.api.onPartial(({text})=>onPartial && onPartial(text));
+        dict.api.onFinal   && dict.api.onFinal(({text})=>onFinal && onFinal(text));
+        dict.api.onState   && dict.api.onState(({state})=>dict.setActive(state==="listening"));
+        await dict.api.start();
+        return true;
+      }catch(e){ dict.lastError = "Das Mikrofon lässt sich hier nicht öffnen."; return false; }
+    }
+    const R = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if(!R){ dict.lastError = "Dieser Browser kann noch nicht zuhören. In Chrome oder Safari geht es."; return false; }
+    return new Promise(res=>{
+      let rec;
+      try{ rec = new R(); }catch(e){ dict.lastError = "Das Mikrofon lässt sich nicht öffnen."; res(false); return; }
+      dict.rec = rec;
+      rec.lang = "fr-FR";
+      /* Ein Satz pro Aufnahme: hoert nach einer Sprechpause von selbst auf.
+         Dauerbetrieb liefert auf Android doppelte Ergebnisse. */
+      rec.continuous = false;
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
+      let entschieden = false;
+      const fertig = (ok)=>{ if(entschieden) return; entschieden = true; res(ok); };
+
+      rec.onstart = ()=>{ dict.setActive(true); fertig(true); };
+      rec.onresult = (ev)=>{
+        let zwischen = "", endgueltig = "";
+        for(let i = ev.resultIndex; i < ev.results.length; i++){
+          const r = ev.results[i];
+          if(r.isFinal) endgueltig += r[0].transcript;
+          else zwischen += r[0].transcript;
+        }
+        if(endgueltig.trim()) onFinal && onFinal(endgueltig.trim());
+        else if(zwischen.trim()) onPartial && onPartial(zwischen.trim());
+      };
+      rec.onerror = (ev)=>{
+        const c = ev && ev.error;
+        if(c === "not-allowed" || c === "service-not-allowed")
+          dict.lastError = "Das Mikrofon ist für diese Seite nicht erlaubt. Tippe in der Adresszeile auf das Schloss-Symbol und erlaube das Mikrofon.";
+        else if(c === "no-speech") dict.lastError = "Ich habe nichts gehört. Sprich etwas lauter und näher am Handy.";
+        else if(c === "audio-capture") dict.lastError = "Kein Mikrofon gefunden.";
+        else if(c === "network") dict.lastError = "Die Spracherkennung braucht gerade Internet.";
+        else if(c === "aborted") dict.lastError = "";
+        else dict.lastError = "Mit dem Mikrofon hat etwas nicht geklappt. Versuch es noch einmal.";
+        fertig(false);
+      };
+      rec.onend = ()=>{ if(dict.rec === rec) dict.rec = null; dict.setActive(false); fertig(false); };
+      try{ rec.start(); }
+      catch(e){ dict.lastError = "Das Mikrofon ist schon an."; fertig(false); }
+      /* Wenn onstart ausbleibt, nicht endlos warten */
+      setTimeout(()=>fertig(dict.active), 4000);
+    });
   },
-  async stop(){ try{ dict.api && await dict.api.stop(); }catch(e){} dict.active=false; }
+  async stop(){
+    try{ if(dict.api && dict.active) await dict.api.stop(); }catch(e){}
+    const rec = dict.rec;
+    dict.rec = null;
+    if(rec){ try{ rec.stop(); }catch(e){} }
+    dict.setActive(false);
+  }
 };
 
 /* ---------- KI-Gesprächspartner ---------- */

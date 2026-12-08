@@ -94,7 +94,7 @@ function runPlacement(host, done){
   }));
   const wrap = el("div",{class:"wrap"});
   wrap.appendChild(el("div",{},[ el("h2",{text:"Einstufung"}),
-    el("p",{class:"tiny muted",text:set.length+" Aufgaben · raten bringt dir nichts, lieber ehrlich daneben"}) ]));
+    el("p",{class:"tiny muted",text:set.length+" Aufgaben · nicht raten – lieber „Weiß ich nicht“ tippen"}) ]));
   const hr = el("div"); wrap.appendChild(hr);
   host.appendChild(wrap);
   Runner(hr, items, { onDone:()=>{
@@ -169,7 +169,7 @@ function onboarding(host, nav){
         el("label",{class:"field"},[ document.createTextNode("Wie soll ich dich nennen?"), name ]),
         el("label",{class:"field"},[ document.createTextNode("Wie viel Zeit hast du täglich?"), mins ]),
         el("label",{class:"field"},[ document.createTextNode("Wann beginnt dein Studium?"), start ]),
-        el("div",{class:"field"},[ document.createTextNode("Was ist dir am wichtigsten?"), gbox ])
+        el("div",{class:"field"},[ document.createTextNode("Was ist dir am wichtigsten? Tippe an, was passt – mehrere sind möglich."), gbox ])
       ])]));
       wrap.appendChild(btn("Weiter zur Einstufung",{cls:"btn primary block",icon:"arrow",onclick:()=>{
         S.profile.name = name.value.trim();
@@ -183,9 +183,9 @@ function onboarding(host, nav){
     }
     if(stepN === 2){
       wrap.appendChild(el("h1",{text:"Wo stehst du gerade?"}));
-      wrap.appendChild(mascot("Jetzt kommen rund zwanzig Aufgaben, vom Einfachen zum Schweren. Rate nicht – ich plane danach, und ein geschöntes Ergebnis bringt dir nichts. Es ist völlig in Ordnung, wenn hinten nichts mehr geht.", "calm", 56));
+      wrap.appendChild(mascot("Jetzt kommen rund zwanzig Aufgaben, vom Einfachen zum Schweren – etwa zehn Minuten. Wenn du etwas nicht weißt, tippe auf <strong>„Weiß ich nicht“</strong> statt zu raten. Ich baue deinen Plan aus dem Ergebnis, und es ist völlig in Ordnung, wenn hinten nichts mehr geht.", "calm", 56));
       wrap.appendChild(btn("Einstufung starten",{cls:"btn primary block",icon:"play",onclick:()=>{ stepN=3; draw(); }}));
-      wrap.appendChild(btn("Überspringen, ich bin A2",{cls:"btn ghost block",onclick:()=>{
+      wrap.appendChild(btn("Überspringen – ich starte bei A2",{cls:"btn ghost block",onclick:()=>{
         S.profile.placement = { date:NC.today(), levelValue:2.1, byLevel:{}, bySkill:{} };
         S.profile.placed = true; S.profile.level = "A2";
         NC.buildPlan(true); NC.saveNow(); nav("start");
@@ -283,7 +283,7 @@ function updateHeader(){
   if(st){
     const s = NC.currentStreak();
     st.innerHTML = UI.icon("flame",15) + "<span>" + s + "</span>";
-    st.title = s + " Tage am Stück · heute " + NC.minutesToday() + " Minuten";
+    st.title = s + " " + NC.plural(s,"Tag","Tage") + " am Stück · heute " + NC.minutesToday() + " " + NC.plural(NC.minutesToday(),"Minute","Minuten");
     st.style.display = S.profile.placed ? "" : "none";
   }
 }
