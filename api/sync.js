@@ -8,11 +8,21 @@ const { merge } = require("../js/merge.js");
 
 const MAX = 3 * 1024 * 1024;
 
-function eingerichtet(){
-  return !!(process.env.BLOB_READ_WRITE_TOKEN || (process.env.BLOB_STORE_ID && process.env.VERCEL_OIDC_TOKEN));
+/* Zugang zum Speicher finden – auch wenn beim Verbinden ein eigener Name (Präfix) gewählt wurde */
+function zugang(){
+  const env = process.env;
+  if(env.BLOB_READ_WRITE_TOKEN) return { token: env.BLOB_READ_WRITE_TOKEN };
+  const k = Object.keys(env).find(n => /READ_WRITE_TOKEN$/.test(n) && /^vercel_blob_rw_/.test(env[n] || ""));
+  if(k) return { token: env[k] };
+  if(env.BLOB_STORE_ID && env.VERCEL_OIDC_TOKEN) return {};
+  const id = Object.keys(env).find(n => /_STORE_ID$/.test(n) && /^store_/.test(env[n] || ""));
+  if(id && env.VERCEL_OIDC_TOKEN) return { storeId: env[id] };
+  return null;
 }
+const Z = zugang() || {};
+function eingerichtet(){ return !!zugang(); }
 async function lesen(pfad){
-  const r = await get(pfad, { access: "private", useCache: false });
+  const r = await get(pfad, Object.assign({ access: "private", useCache: false }, Z));
   if(!r || r.statusCode !== 200 || !r.stream) return null;
   const text = await new Response(r.stream).text();
   const j = JSON.parse(text);
@@ -29,6 +39,15 @@ async function body(req){
 
 module.exports = async function handler(req, res){
   res.setHeader("Cache-Control", "no-store");
+  /* Diagnose: nur Namen der Speicher-Variablen, nie Werte */
+  if(req.method === "GET" && req.query && req.query.status !== undefined){
+    const namen = Object.keys(process.env).filter(n => /BLOB|READ_WRITE_TOKEN|STORE_ID/.test(n)).sort();
+    let test = "nicht versucht";
+    if(eingerichtet()){
+      try{ await lesen("sync/__test.json"); test = "ok"; }catch(e){ test = "fehler: " + String(e && e.message || e).slice(0, 160); }
+    }
+    return res.status(200).json({ speicher: eingerichtet(), variablen: namen, lesetest: test });
+  }
   if(!eingerichtet()) return res.status(503).json({ error: "kein-speicher" });
   try{
     if(req.method === "GET"){
@@ -50,8 +69,8 @@ module.exports = async function handler(req, res){
       const text = JSON.stringify({ state: neu, t: Date.now() });
       if(text.length > MAX) return res.status(413).json({ error: "zu-gross" });
       try{
-        await put(pfad, text, { access: "private", addRandomSuffix: false, allowOverwrite: true,
-          contentType: "application/json", cacheControlMaxAge: 60, ifMatch: alt ? alt.etag : undefined });
+        await put(pfad, text, Object.assign({ access: "private", addRandomSuffix: false, allowOverwrite: true,
+          contentType: "application/json", cacheControlMaxAge: 60, ifMatch: alt ? alt.etag : undefined }, Z));
         return res.status(200).json({ state: neu });
       }catch(e){
         if(e instanceof BlobPreconditionFailedError) continue;   /* gleichzeitig vom anderen Gerät: neu lesen */

@@ -752,7 +752,7 @@ const LT_WARUM = {
 };
 function ltArt(m){
   const id = String((m.rule && m.rule.id) || ""), kat = String((m.rule && m.rule.category && m.rule.category.id) || "");
-  if(/ACCORD|AGREEMENT|GENRE|PLURIEL|SINGULIER/i.test(id)) return "Angleichung";
+  if(/ACCORD|AGREEMENT|GENRE|PLURIEL|SINGULIER|^D_N$/i.test(id + " " + kat)) return "Angleichung";
   if(kat === "CONFUSED_WORDS" || /HOMOPHON|CONFUSION/i.test(id + kat)) return "Verwechslung";
   if(kat === "CASING") return "Groß-/Kleinschreibung";
   if(kat === "PUNCTUATION") return "Zeichensetzung";
@@ -778,7 +778,9 @@ async function grammatik(text){
       /* Namen mitten im Satz nicht als Tippfehler melden */
       const vorher = text.slice(0, m.offset).replace(/\s+$/, "");
       if(typ === "misspelling" && /^[A-ZÀ-Ý]/.test(falsch) && vorher && !/[.!?…:]$/.test(vorher)) return;
-      const vorschlaege = (m.replacements || []).map(x=>x.value).filter(v=>v !== falsch).slice(0, 3);
+      /* der Vorschlag, der am naechsten an ihrem Text bleibt, zuerst (les fleur -> les fleurs, nicht la fleur) */
+      const vorschlaege = (m.replacements || []).slice(0, 5).map((x, i)=>({ v:x.value, i, d:NC.lev(x.value, falsch) }))
+        .filter(x=>x.v !== falsch).sort((a, b)=>a.d - b.d || a.i - b.i).map(x=>x.v).slice(0, 3);
       const art = ltArt(m);
       out.push({ i:m.offset, e:m.offset + m.length, art, falsch, richtig: vorschlaege.join(" oder "),
                  erster: vorschlaege[0], warum: LT_WARUM[art] || "", hinweis: m.message || "",
