@@ -66,7 +66,7 @@ V.lesen = function(host, nav, arg, blockKey){
     });
     wrap.appendChild(body);
     wrap.appendChild(el("p", { class:"tiny muted", text:"Gepunktete Wörter antippen: dann siehst du die Übersetzung." }));
-    if(NC.speech.available()) wrap.appendChild(el("div", { class:"row" }, [ speakBtn(t.body.join(" ").slice(0,1900), "Text vorlesen") ]));
+    if(NC.speech.available()) wrap.appendChild(el("div", { class:"row" }, [ speakBtn(t.body.join(" "), "Text vorlesen") ]));
 
     const gl = el("details", { class:"acc" }, [ el("summary", { text:"Vokabelhilfe ("+(t.gloss||[]).length+")" }) ]);
     const gb = el("div", { class:"body" });
@@ -142,13 +142,14 @@ V.hoeren = function(host, nav, arg, blockKey){
     const spMap = {}; (d.speakers||[]).forEach((s,i)=> spMap[s] = voices[i % voices.length]);
     const playBox = el("div", { class:"row" });
     const stateTxt = el("span", { class:"tiny muted" });
+    const mann = (sp)=> window.ZA && window.ZA.sprecherMann(sp) ? "m" : null;
     function play(rate){
       stateTxt.textContent = "läuft…";
-      NC.speech.sayLines(d.lines.map(l=>({ text:l.fr, voice: spMap[l.sp], rate: rate })))
+      NC.speech.sayLines(d.lines.map(l=>({ text:l.fr, voice: spMap[l.sp], rate: rate, stimme: mann(l.sp) })))
         .then(()=>{ stateTxt.textContent = "fertig"; });
     }
     if(NC.speech.available()){
-      playBox.appendChild(btn("Dialog anhören", { cls:"btn primary", icon:"play", onclick:()=>play(1) }));
+      playBox.appendChild(btn("Dialog anhören", { cls:"btn primary", icon:"play", onclick:()=>play() }));
       playBox.appendChild(btn("Langsam", { cls:"btn sm ghost", icon:"play", aria:"Langsam anhören", onclick:()=>play(0.68) }));
       playBox.appendChild(btn("Stopp", { cls:"btn sm ghost", icon:"stop", onclick:()=>{ NC.speech.stop(); stateTxt.textContent=""; } }));
       playBox.appendChild(stateTxt);
@@ -162,7 +163,7 @@ V.hoeren = function(host, nav, arg, blockKey){
       m.appendChild(document.createTextNode(l.fr));
       m.appendChild(el("span", { class:"tr", text:l.de }));
       if(NC.speech.available()){
-        const b = btn("", { cls:"btn sm ghost", icon:"volume", aria:"Diese Zeile anhören", onclick:()=>NC.speech.say(l.fr) });
+        const b = btn("", { cls:"btn sm ghost", icon:"volume", aria:"Diese Zeile anhören", onclick:()=>NC.speech.say(l.fr, { stimme: mann(l.sp) }) });
         b.style.marginTop = "4px"; m.appendChild(b);
       }
       textBox.appendChild(m);
@@ -324,6 +325,7 @@ V.sprechen = function(host, nav, arg, blockKey){
     const fortschritt = el("div", { class:"stack", style:"gap:6px" });
     wrap.insertBefore(fortschritt, chat);
     let step = 0, score = 0;
+    const partnerStimme = window.ZA && !window.ZA.rolleFrau(r.partnerRole) ? "m" : null;
 
     function kopf(){
       fortschritt.innerHTML = "";
@@ -337,15 +339,15 @@ V.sprechen = function(host, nav, arg, blockKey){
       const s = r.steps[step];
       kopf();
       bubble(chat, "them", s.partner.fr, s.partner.de);
-      if(NC.speech.available() && S.settings.autoSpeak) NC.speech.say(s.partner.fr);
+      if(NC.speech.available() && S.settings.autoSpeak) NC.speech.say(s.partner.fr, { stimme: partnerStimme });
       zone.innerHTML = "";
       const io = inputRow((txt)=>answer(txt, s));
       zone.appendChild(io.box);
 
       const helpers = el("div", { class:"row tight" });
       if(NC.speech.available()){
-        helpers.appendChild(btn("Nochmal hören", { cls:"btn sm ghost", icon:"volume", onclick:()=>NC.speech.say(s.partner.fr) }));
-        helpers.appendChild(btn("Langsam", { cls:"btn sm ghost", icon:"volume", aria:"Langsam anhören", onclick:()=>NC.speech.say(s.partner.fr, { rate:0.62 }) }));
+        helpers.appendChild(btn("Nochmal hören", { cls:"btn sm ghost", icon:"volume", onclick:()=>NC.speech.say(s.partner.fr, { stimme: partnerStimme }) }));
+        helpers.appendChild(btn("Langsam", { cls:"btn sm ghost", icon:"volume", aria:"Langsam anhören", onclick:()=>NC.speech.say(s.partner.fr, { rate:0.62, stimme: partnerStimme }) }));
       }
       helpers.appendChild(btn("Ich weiß nicht weiter", { cls:"btn sm ghost", icon:"bulb", onclick:()=>{
         sheet("So kannst du antworten", [
@@ -1212,7 +1214,11 @@ V.einstellungen = function(host, nav){
   tempo.addEventListener("change",()=>{ S.settings.speechRate = parseFloat(tempo.value); NC.save();
     NC.speech.say("Bonjour, je m'appelle Zsuzsi. On commence ?"); });
   const stimmName = el("p",{class:"tiny muted"});
+  const natur = NC.speech.hatAufnahmen();
+  const geraetBox = el("input",{type:"checkbox"}); geraetBox.checked = !!S.settings.geraeteStimme;
+  geraetBox.addEventListener("change",()=>{ S.settings.geraeteStimme = geraetBox.checked; NC.save(); NC.speech.stop(); zeigeStimme(); });
   function zeigeStimme(){
+    if(natur && !S.settings.geraeteStimme){ stimmName.textContent = "Stimme: natürliche Aufnahmen (" + window.ZA.anzahl + " Sätze)."; return; }
     if(NC.speech.claudeTTS){ stimmName.textContent = "Stimme: die eingebaute Vorlesestimme."; return; }
     const v = NC.speech.frVoice;
     stimmName.textContent = v ? "Stimme: " + v.name + " (" + v.lang + ")"
@@ -1220,9 +1226,12 @@ V.einstellungen = function(host, nav){
   }
   zeigeStimme();
   const stimmKarte = [ el("h3",{text:"Vorlesen"}),
-    el("p",{class:"small muted",style:"margin-top:5px",text:"Vorgelesen wird mit der Stimme, die dein Gerät mitbringt. Das kostet nichts. Manche besonders gute Stimmen (etwa die von Google in Chrome) brauchen dafür Internet."}),
+    el("p",{class:"small muted",style:"margin-top:5px",text: natur
+      ? "Jeder Satz der App wurde vorab mit einer natürlichen französischen Stimme aufgenommen – kostenlos, ohne Anmeldung. Beim ersten Anhören wird der Satz kurz geladen, danach klappt er auch offline. Nur wo es keine Aufnahme gibt (z. B. bei frei formulierten Antworten), liest die Stimme deines Geräts vor."
+      : "Vorgelesen wird mit der Stimme, die dein Gerät mitbringt. Das kostet nichts. Manche besonders gute Stimmen (etwa die von Google in Chrome) brauchen dafür Internet."}),
     el("div",{class:"stack",style:"gap:11px; margin-top:11px"},[
       el("label",{class:"field"},[ document.createTextNode("Sprechtempo"), tempo ]),
+      natur ? el("label",{class:"row",style:"cursor:pointer"},[ geraetBox, el("span",{class:"small",text:"Stattdessen immer die Stimme meines Geräts benutzen"}) ]) : null,
       el("div",{class:"row tight"},[
         btn("Stimme testen",{cls:"btn sm",icon:"volume",onclick:()=>{ NC.speech.loadVoices(); zeigeStimme();
           NC.speech.say("Bonjour ! Je voudrais un croissant et un café, s'il vous plaît."); }}),

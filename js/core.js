@@ -375,6 +375,7 @@ const speech = {
         const prime = ()=>{
           if(speech.primed) return;
           speech.primed = true;
+          try{ window.ZA && window.ZA.entsperren(); }catch(e){}
           try{
             const u = new SpeechSynthesisUtterance(" ");
             u.volume = 0; u.lang = "fr-FR";
@@ -391,12 +392,13 @@ const speech = {
   },
 
   /* Buttons sollen immer da sein, solange der Browser ueberhaupt vorlesen kann */
-  available(){ return !!(speech.claudeTTS || (typeof window !== "undefined" && !!window.speechSynthesis)); },
+  hatAufnahmen(){ return typeof window !== "undefined" && !!window.ZA && window.ZA.anzahl > 0; },
+  available(){ return !!(speech.claudeTTS || speech.hatAufnahmen() || (typeof window !== "undefined" && !!window.speechSynthesis)); },
   /* true, wenn wirklich eine franzoesische Stimme installiert ist */
-  frenchVoiceReady(){ return !!(speech.claudeTTS || speech.frVoice); },
+  frenchVoiceReady(){ return !!(speech.claudeTTS || speech.hatAufnahmen() || speech.frVoice); },
   /* Nur warnen, wenn das Geraet Stimmen geladen hat und keine franzoesische dabei ist
      (Stimmen laden in Chrome verzoegert – vorher keine Fehlwarnung) */
-  noFrenchVoice(){ return !speech.claudeTTS && speech.voices.length > 0 && !speech.frVoice; },
+  noFrenchVoice(){ return !speech.claudeTTS && !speech.hatAufnahmen() && speech.voices.length > 0 && !speech.frVoice; },
 
   /* Lange Texte in Sinnabschnitte schneiden: Chrome bricht lange Aeusserungen ab */
   chunks(txt){
@@ -425,10 +427,44 @@ const speech = {
     return Math.max(0.5, Math.min(1.3, r));
   },
 
+  /* Vorab aufgenommene, natuerliche Stimme (js/audio.js). Gibt null zurueck,
+     wenn es fuer diesen Text keine Aufnahme gibt. */
+  aufnahme(text, opts){
+    const ZA = typeof window !== "undefined" && window.ZA;
+    if(!ZA || (S && S.settings && S.settings.geraeteStimme)) return null;
+    const liste = ZA.dateien(text, opts && opts.stimme);
+    return liste && liste.length ? liste : null;
+  },
+  /* Die Aufnahmen sind in natuerlichem Tempo; die Einstellung 0,92 entspricht 1:1 */
+  abspielTempo(opts){ return Math.max(0.6, Math.min(1.3, speech.rate(opts) / 0.92)); },
+
   say(text, opts){
     opts = opts || {};
-    const txt = String(text==null?"":text).replace(/\s+/g," ").trim().slice(0, 2400);
-    if(!txt) return Promise.resolve();
+    const roh = String(text==null?"":text).replace(/\s+/g," ").trim();
+    if(!roh) return Promise.resolve();
+    const liste = speech.aufnahme(roh, opts);
+    if(liste){
+      /* Laufendes anhalten, aber Dialoge (lineToken) weiterlaufen lassen */
+      const mySeq = ++speech.seq;
+      speech.clearTimer();
+      try{ window.speechSynthesis && window.speechSynthesis.cancel(); }catch(e){}
+      try{ speech.claudeTTS && speech.claudeTTS.stop && speech.claudeTTS.stop(); }catch(e){}
+      speech.quelle = "aufnahme";
+      speech.speaking = true; speech.onstate && speech.onstate(true);
+      return window.ZA.spiele(liste, speech.abspielTempo(opts)).then(ok=>{
+        if(mySeq !== speech.seq) return;
+        if(ok){ speech.speaking = false; speech.onstate && speech.onstate(false); return; }
+        /* Datei nicht ladbar (z. B. offline): Geraetestimme uebernimmt */
+        return speech.sayGeraet(roh, opts);
+      });
+    }
+    return speech.sayGeraet(roh, opts);
+  },
+
+  sayGeraet(text, opts){
+    opts = opts || {};
+    const txt = String(text).slice(0, 2400);
+    speech.quelle = speech.claudeTTS ? "claude" : "geraet";
     if(speech.claudeTTS){
       speech.stop();
       speech.speaking = true; speech.onstate && speech.onstate(true);
@@ -485,7 +521,8 @@ const speech = {
 
   /* Dialoge: Zeile fuer Zeile, mit kurzer Pause zwischen den Sprechern */
   async sayLines(lines){
-    if(speech.claudeTTS && speech.claudeTTS.speak){
+    const alleAufgenommen = lines.every(l=>speech.aufnahme(l.text, l));
+    if(!alleAufgenommen && speech.claudeTTS && speech.claudeTTS.speak){
       try{
         speech.speaking = true; speech.onstate && speech.onstate(true);
         await speech.claudeTTS.speak(lines.map(l=>({ text:l.text, voice:l.voice, language:"fr" })));
@@ -496,7 +533,7 @@ const speech = {
     const token = ++speech.lineToken;
     for(const l of lines){
       if(token !== speech.lineToken) return;
-      await speech.say(l.text, l.rate ? { rate:l.rate } : null);
+      await speech.say(l.text, { rate:l.rate, stimme:l.stimme });
       if(token !== speech.lineToken) return;
       await new Promise(r=>setTimeout(r, 420));
     }
@@ -506,6 +543,7 @@ const speech = {
   stop(){
     speech.seq++; speech.lineToken++;
     speech.clearTimer();
+    try{ window.ZA && window.ZA.stopp(); }catch(e){}
     try{ speech.claudeTTS && speech.claudeTTS.stop && speech.claudeTTS.stop(); }catch(e){}
     try{ window.speechSynthesis && window.speechSynthesis.cancel(); }catch(e){}
     speech.speaking = false; speech.onstate && speech.onstate(false);
