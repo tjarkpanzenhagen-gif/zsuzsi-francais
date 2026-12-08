@@ -58,6 +58,7 @@ const DEFAULTS = () => ({
   seenTips: [],
   geloescht: {},         /* id -> Zeitpunkt: geloeschte eigene Woerter (fuer den Abgleich) */
   _t: 0,                 /* zuletzt geaendert (fuer den Abgleich zwischen Geraeten) */
+  _ts: {},               /* wann Einstellungen, Profil, Zsuzsis Sachen wirklich geaendert wurden */
   stats: { answers:0, correct:0, minutes:0, sessions:0 }
 });
 const S = DEFAULTS();           /* feste Referenz: alle Module zeigen auf dasselbe Objekt */
@@ -79,18 +80,33 @@ function load(){
       merged.stats    = Object.assign(DEFAULTS().stats, p.stats||{});
       merged.writing  = Object.assign({ count:0, done:{} }, p.writing||{});
       merged.zsuzsi   = Object.assign(DEFAULTS().zsuzsi, p.zsuzsi||{});
+      merged._ts      = Object.assign({}, p._ts||{});
       if(!p.zsuzsi) futterNachtragen(merged);
       fill(S, merged);
     }
   }catch(e){ storageOK = false; }
+  abschnitteMerken();
+}
+/* Einstellungen, Profil und Zsuzsis Sachen bekommen einen eigenen Zeitstempel, der sich nur bei einer
+   echten Aenderung bewegt. So kann ein Geraet, das nur benutzt wurde, keine Einstellung vom anderen zuruecksetzen. */
+const ABSCHNITTE = { settings:()=>S.settings, profile:()=>S.profile, traegt:()=>(S.zsuzsi || {}).traegt || "" };
+let abschnittStand = {};
+function abschnitteMerken(){ Object.keys(ABSCHNITTE).forEach(k=>{ abschnittStand[k] = JSON.stringify(ABSCHNITTE[k]()); }); }
+function stempeln(){
+  const jetzt = Date.now();
+  if(!S._ts || typeof S._ts !== "object") S._ts = {};
+  Object.keys(ABSCHNITTE).forEach(k=>{
+    const j = JSON.stringify(ABSCHNITTE[k]());
+    if(j !== abschnittStand[k]){ S._ts[k] = jetzt; abschnittStand[k] = j; }
+  });
 }
 let saveTimer = null;
 function save(){
   if(saveTimer) clearTimeout(saveTimer);
-  S._t = Date.now();
+  S._t = Date.now(); stempeln();
   saveTimer = setTimeout(()=>{ saveTimer = null; try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ storageOK = false; } try{ remind.sync(); }catch(e){} nachSpeichern(); }, 180);
 }
-function saveNow(){ S._t = Date.now(); try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ storageOK = false; } try{ remind.sync(); }catch(e){} nachSpeichern(); }
+function saveNow(){ S._t = Date.now(); stempeln(); try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ storageOK = false; } try{ remind.sync(); }catch(e){} nachSpeichern(); }
 /* Beim Schliessen oder Wegwechseln (Handy: App-Umschalter) sofort speichern,
    damit die letzte Antwort nie verloren geht */
 function sofortSpeichern(){
@@ -104,9 +120,9 @@ if(typeof window !== "undefined"){
   document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState === "hidden") sofortSpeichern(); });
 }
 /* Speichern ohne Zeitstempel (nach dem Abgleich) */
-function saveStill(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ storageOK = false; } }
+function saveStill(){ abschnitteMerken(); try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ storageOK = false; } }
 function nachSpeichern(){ try{ window.SYNC && window.SYNC.geaendert(); }catch(e){} }
-function reset(){ try{ localStorage.removeItem(KEY); localStorage.removeItem("zsuzsi.sync"); }catch(e){} fill(S, DEFAULTS()); }
+function reset(){ try{ localStorage.removeItem(KEY); localStorage.removeItem("zsuzsi.sync"); }catch(e){} fill(S, DEFAULTS()); abschnitteMerken(); }
 
 /* ---------- Textvergleich ---------- */
 const MAP = {"œ":"oe","Œ":"OE","æ":"ae","Æ":"AE"};
@@ -418,6 +434,7 @@ const futter = {
     const neu = futter.sachenFrei();
     if(neu.length > vorher){ z.traegt = neu[neu.length - 1].id; n.neueSache = neu[neu.length - 1]; }
     saveNow();
+    try{ window.SYNC && window.SYNC.geaendert(true); }catch(e){}   /* gleich sichern, nicht erst in 90 s */
     return n;
   },
   gesamt(){ const z = futter.z(); return Object.keys(z.fed).length + Object.keys(z.bonus).reduce((a, k)=>a + Object.keys(z.bonus[k] || {}).length, 0); },
@@ -441,11 +458,19 @@ const futter = {
     return out;
   },
   beste(){ return Math.max(0, ...futter.laeufe()); },
-  /* Vorratsdose: je 7 Tage am Stueck ein Notfall-Leckerli, hoechstens 2 auf Vorrat */
+  /* Vorratsdose: je 7 gefuetterte Tage am Stueck ein Notfall-Leckerli, hoechstens 2 auf Vorrat.
+     Tag fuer Tag durchgehen: gefuettert zaehlt mit, ein Dosen-Tag nimmt eins heraus, eine Luecke setzt die Reihe zurueck. */
   vorrat(){
-    const verdient = futter.laeufe().reduce((a, n)=>a + Math.floor(n / 7), 0);
-    const benutzt = Object.keys(futter.z().dose).length;
-    return clamp(verdient - benutzt, 0, 2);
+    const z = futter.z();
+    const tage = Object.keys(z.fed).concat(Object.keys(z.dose)).filter((k, i, a)=>a.indexOf(k) === i).sort();
+    let dose = 0, reihe = 0, prev = "";
+    tage.forEach(k=>{
+      reihe = (prev && daysBetween(prev, k) === 1) ? reihe + 1 : 1;
+      prev = k;
+      if(z.fed[k]){ if(reihe % 7 === 0) dose = Math.min(2, dose + 1); }
+      else dose = Math.max(0, dose - 1);
+    });
+    return dose;
   },
   /* verpasste Tage aus der Dose ueberbruecken (gestern und vorgestern), damit die Reihe haelt */
   dosePruefen(){
@@ -998,7 +1023,8 @@ function planProgress(){
 function finishBlock(k){
   const p = S.plan; if(!p) return;
   const b = p.blocks.find(x => x.k === k && !x.done);
-  if(b){ b.done = true; touchDay(b.min); save(); }
+  /* die Lernzeit selbst zaehlt schon die Aktivitaet mit – hier nichts doppelt gutschreiben */
+  if(b){ b.done = true; touchDay(0); saveNow(); try{ window.SYNC && window.SYNC.geaendert(true); }catch(e){} }
 }
 
 /* ---------- Datenzugriff ---------- */

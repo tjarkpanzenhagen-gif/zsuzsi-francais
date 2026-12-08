@@ -1,5 +1,5 @@
 /* Zsuzsi – Service Worker: Offline-Betrieb und Erinnerungen */
-const VERSION = "zsuzsi-v4";
+const VERSION = "zsuzsi-v5";
 const CFG = "zsuzsi-cfg";
 const CFG_KEY = "./__reminder";
 

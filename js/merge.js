@@ -45,6 +45,8 @@ function jeSchluessel(a, b, wahl){
 }
 /* Vokabelkarte: die zuletzt geuebte gewinnt */
 function karte(a, b){
+  if(!isObj(a)) return b;
+  if(!isObj(b)) return a;
   const la = str(a.last), lb = str(b.last);
   if(la !== lb) return la > lb ? a : b;
   if(num(a.seen) !== num(b.seen)) return num(a.seen) > num(b.seen) ? a : b;
@@ -75,19 +77,29 @@ function merge(a, b){
   o._t = Math.max(num(a._t), num(b._t));
   o.created = [str(a.created), str(b.created)].filter(Boolean).sort()[0] || neu.created;
 
-  /* Profil: Einstellungen vom neueren Stand, eingestuft bleibt eingestuft */
-  o.profile = Object.assign({}, alt.profile || {}, neu.profile || {});
-  const pa = a.profile || {}, pb = b.profile || {};
+  /* Einstellungen, Profil, Zsuzsis Sachen: jeweils der zuletzt wirklich geaenderte Stand
+     (eigener Zeitstempel je Abschnitt; aeltere Staende ohne ihn: der zuletzt benutzte) */
+  const ts = (s, k)=>num(isObj(s._ts) ? s._ts[k] : 0) || num(s._t);
+  const neuer = (k)=>ts(b, k) >= ts(a, k) ? [b, a] : [a, b];
+  o._ts = jeSchluessel(a._ts, b._ts, (x, y)=>Math.max(num(x), num(y)));
+
+  /* Profil: eingestuft bleibt eingestuft, Startdatum ist das frueheste */
+  const [pNeu, pAlt] = neuer("profile").map(s=>isObj(s.profile) ? s.profile : {});
+  o.profile = Object.assign({}, pAlt, pNeu);
+  const pa = isObj(a.profile) ? a.profile : {}, pb = isObj(b.profile) ? b.profile : {};
   o.profile.placed = !!(pa.placed || pb.placed);
   if(!o.profile.placement) o.profile.placement = pa.placement || pb.placement || null;
-  if(!(neu.profile || {}).placed && (alt.profile || {}).placed){
+  if(!pNeu.placed && pAlt.placed){
     /* der neuere Stand war noch nicht eingestuft: Einstufung vom anderen nehmen */
     ["level","placement","startDate","examDate","dailyMin","goals","name"].forEach(k=>{
-      if((alt.profile || {})[k] !== undefined) o.profile[k] = alt.profile[k];
+      if(pAlt[k] !== undefined) o.profile[k] = pAlt[k];
     });
   }
+  const starts = [str(pa.startDate), str(pb.startDate)].filter(Boolean).sort();
+  if(starts.length) o.profile.startDate = starts[0];
   o.profile.placementSeen = vereinigen(pa.placementSeen, pb.placementSeen).slice(-54);
-  o.settings = Object.assign({}, alt.settings || {}, neu.settings || {});
+  const [sNeu, sAlt] = neuer("settings");
+  o.settings = Object.assign({}, isObj(sAlt.settings) ? sAlt.settings : {}, isObj(sNeu.settings) ? sNeu.settings : {});
 
   /* Geloeschte eigene Woerter merken, damit sie nicht wieder auftauchen */
   o.geloescht = jeSchluessel(a.geloescht, b.geloescht, (x, y)=>Math.max(num(x), num(y)));
@@ -96,8 +108,10 @@ function merge(a, b){
   o.srs = jeSchluessel(a.srs, b.srs, karte);
   Object.keys(weg).forEach(id=>{ delete o.srs[id]; });
 
-  o.skills = jeSchluessel(a.skills, b.skills, (x, y)=> num(x.xp) >= num(y.xp) ? x : y);
+  o.skills = jeSchluessel(a.skills, b.skills, (x, y)=> !isObj(x) ? y : !isObj(y) ? x : num(x.xp) >= num(y.xp) ? x : y);
   o.grammar = jeSchluessel(a.grammar, b.grammar, (x, y)=>{
+    if(!isObj(x)) return y;
+    if(!isObj(y)) return x;
     if(num(x.attempts) !== num(y.attempts)) return num(x.attempts) > num(y.attempts) ? x : y;
     return num(x.mastery) >= num(y.mastery) ? x : y;
   });
@@ -111,16 +125,28 @@ function merge(a, b){
   const sa = a.streak || {}, sb = b.streak || {};
   const days = jeSchluessel(sa.days, sb.days, (x, y)=>Math.max(num(x), num(y)));
   const s = serie(days);
-  o.streak = { days, last: s.last, current: s.current, best: Math.max(num(sa.best), num(sb.best), s.best) };
+  o.streak = { current: s.current, best: Math.max(num(sa.best), num(sb.best), s.best), last: s.last, days };   /* Reihenfolge wie im Speicher */
 
-  const za = a.zsuzsi || {}, zb = b.zsuzsi || {};
+  const za = isObj(a.zsuzsi) ? a.zsuzsi : {}, zb = isObj(b.zsuzsi) ? b.zsuzsi : {};
   const fed = jeSchluessel(za.fed, zb.fed, (x, y)=>bNeuer ? y : x);
+  /* Extras: hoechstens drei am Tag, auch wenn zwei Geraete getrennt gefuettert haben */
   const bonus = jeSchluessel(za.bonus, zb.bonus, (x, y)=>Object.assign({}, isObj(x) ? x : {}, isObj(y) ? y : {}));
+  Object.keys(bonus).forEach(k=>{
+    const ids = Object.keys(bonus[k] || {});
+    if(ids.length > 3){
+      const reihe = ["fleissig","komplett","super","jubilaeum"];
+      ids.sort((p, q)=>(reihe.indexOf(p) + 99) % 99 - (reihe.indexOf(q) + 99) % 99);
+      bonus[k] = {}; ids.slice(0, 3).forEach(id=>{ bonus[k][id] = true; });
+    }
+  });
+  /* Vorratsdose: ein Tag, der auf dem anderen Geraet doch gefuettert wurde, gibt die Dose zurueck */
   const dose = jeSchluessel(za.dose, zb.dose, ()=>true);
+  Object.keys(dose).forEach(k=>{ if(fed[k]) delete dose[k]; });
+  const [tNeu, tAlt] = neuer("traegt").map(s=>isObj(s.zsuzsi) ? s.zsuzsi : {});
   const zahl = Object.keys(fed).length + Object.keys(bonus).reduce((n, k)=>n + Object.keys(bonus[k] || {}).length, 0);
   o.zsuzsi = { fed, bonus, dose, given: Math.max(zahl, num(za.given), num(zb.given)),
                gemeldet: [str(za.gemeldet), str(zb.gemeldet)].sort().pop(),
-               traegt: str(((bNeuer ? zb : za).traegt)) || str(za.traegt) || str(zb.traegt) };
+               traegt: str(tNeu.traegt) || str(tAlt.traegt) };
 
   const ta = a.stats || {}, tb = b.stats || {};
   o.stats = {};
@@ -134,10 +160,14 @@ function merge(a, b){
     if(pla.date !== plb.date) o.plan = str(pla.date) > str(plb.date) ? pla : plb;
     else{
       const basis = bNeuer ? plb : pla, anders = bNeuer ? pla : plb;
-      o.plan = Object.assign({}, basis, { blocks: (basis.blocks || []).map(bl=>{
-        const gl = (anders.blocks || []).find(x=>x.k === bl.k && x.done);
+      const bb = Array.isArray(basis.blocks) ? basis.blocks : [], ab = Array.isArray(anders.blocks) ? anders.blocks : [];
+      const blocks = bb.map(bl=>{
+        const gl = ab.find(x=>x && bl && x.k === bl.k && x.done);
         return gl && !bl.done ? Object.assign({}, bl, { done:true }) : bl;
-      }) });
+      });
+      /* erledigte Bloecke, die es im anderen Plan nicht gibt, bleiben erhalten */
+      ab.forEach(x=>{ if(x && x.done && !blocks.some(y=>y && y.k === x.k)) blocks.push(x); });
+      o.plan = Object.assign({}, basis, { blocks });
     }
   }else o.plan = pla || plb || null;
   return o;

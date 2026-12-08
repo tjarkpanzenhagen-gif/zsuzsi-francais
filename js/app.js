@@ -367,7 +367,7 @@ function boot(){
     if(document.querySelector(".sheet")) return;          /* mitten im Dialog nichts umbauen */
     if(!S.profile.placed) return;
     if(current === "einstufung"){ NC.buildPlan(); nav("start"); return; }
-    if(current === "start" || current === "fortschritt") render(current);
+    if(current === "start" || current === "fortschritt"){ const y = window.scrollY; render(current); window.scrollTo(0, y); }
   });
   window.addEventListener("hashchange", ()=>{
     const h = location.hash.slice(1);
@@ -397,8 +397,25 @@ function boot(){
   NC.activity.start();
   devPill();
   window.SYNC.start();
-  /* verpasste Tage aus der Vorratsdose ueberbruecken */
-  if(S.profile.placed){ const tage = NC.futter.dosePruefen(); if(tage) setTimeout(()=>window.FUTTER.doseHinweis(tage), 900); }
+  /* verpasste Tage aus der Vorratsdose ueberbruecken – erst nach dem Abgleich, denn vielleicht
+     wurde Zsuzsi gestern auf dem anderen Geraet gefuettert */
+  function doseNachsehen(){
+    if(!S.profile.placed) return;
+    const tage = NC.futter.dosePruefen();
+    if(tage) setTimeout(()=>window.FUTTER.doseHinweis(tage), 900);
+  }
+  window.SYNC.nachErstem(doseNachsehen);
+  /* App bleibt auf dem Handy oft tagelang offen: beim Zurueckkommen an einem neuen Tag alles auffrischen */
+  let tagGesehen = NC.today();
+  document.addEventListener("visibilitychange", ()=>{
+    if(document.visibilityState !== "visible" || NC.today() === tagGesehen) return;
+    tagGesehen = NC.today();
+    if(!S.profile.placed) return;
+    NC.buildPlan();
+    setTimeout(doseNachsehen, 2500);   /* kurz auf den Abgleich warten */
+    updateHeader();
+    if(current === "start" && !document.querySelector(".sheet")) render("start");
+  });
   /* Link von einem anderen Geraet: #verbinden=<code> */
   const vh = location.hash.match(/^#verbinden=(.+)$/);
   if(vh){

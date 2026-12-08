@@ -16,7 +16,9 @@ const WOERTER = ["soleil","lune","chat","chien","pomme","fleur","plage","nuage",
   "nuit","matin","midi","hiver","printemps","soupe","automne","neige","pluie","vent","mer","ile","pont","tour"];
 
 let st = lesen();
-let laeuft = false, wartet = false, timer = null, letzterLauf = 0, letzterInhalt = "";
+let laeuft = false, wartet = false, dringendWartet = false, timer = null, timerZeit = 0, letzterLauf = 0, letzterInhalt = "";
+let fehler = 0, ohneSpeicher = false, ersterLauf = false;
+const nachErstemListe = [];
 let status = { text: st.code ? "verbunden" : "aus", ok: !!st.code, zeit: st.zeit || 0, fehlt: false };
 const hoerer = new Set();
 
@@ -39,56 +41,87 @@ async function kennung(code){
   return Array.from(new Uint8Array(h)).map(b=>b.toString(16).padStart(2, "0")).join("");
 }
 
+/* Stand als Text mit sortierten Schlüsseln: gleiche Inhalte ergeben immer denselben Text */
+function kanon(x){
+  return JSON.stringify(x, function(k, v){
+    if(v && typeof v === "object" && !Array.isArray(v)){
+      const o = {}; Object.keys(v).sort().forEach(n=>{ o[n] = v[n]; }); return o;
+    }
+    return v;
+  });
+}
 /* Ergebnis vom Server mit dem aktuellen Stand zusammenführen (es kann inzwischen weitergelernt worden sein) */
 function uebernehmen(fern){
   if(!fern || typeof fern !== "object") return false;
-  const vorher = JSON.stringify(S);
-  const zusammen = window.ZMERGE.merge(JSON.parse(vorher), fern);
-  const nachher = JSON.stringify(zusammen);
-  if(nachher === vorher) return false;
-  NC.fill(S, JSON.parse(nachher));
+  const vorher = kanon(S);
+  const zusammen = window.ZMERGE.merge(JSON.parse(JSON.stringify(S)), fern);
+  if(kanon(zusammen) === vorher) return false;
+  NC.fill(S, zusammen);
   NC.saveStill();
-  letzterInhalt = nachher;
   try{ window.dispatchEvent(new CustomEvent("zsuzsi-abgeglichen")); }catch(e){}
   return true;
+}
+/* einmal nach dem ersten Abgleich (oder sofort, wenn es keinen gibt) */
+function nachErstem(f){
+  if(ersterLauf || !st.code){ try{ f(); }catch(e){} return; }
+  nachErstemListe.push(f);
+  setTimeout(erstenAbschliessen, 6000);   /* ohne Netz nicht ewig warten */
+}
+function erstenAbschliessen(){
+  ersterLauf = true;
+  nachErstemListe.splice(0).forEach(f=>{ try{ f(); }catch(e){} });
 }
 
 async function abgleichen(grund){
   if(!st.code || !window.fetch || !window.crypto || !crypto.subtle) return;
+  if(ohneSpeicher) return;
   if(laeuft){ wartet = true; return; }
-  laeuft = true; wartet = false;
+  laeuft = true; wartet = false; dringendWartet = false;
+  if(timer){ clearTimeout(timer); timer = null; }
   try{
-    const inhalt = JSON.stringify(S);
+    const text = JSON.stringify(S);
+    const inhalt = kanon(S);
     melden("gleicht ab …", true);
     const id = st.id || (st.id = await kennung(st.code));
     const r = await fetch(API, { method:"POST", headers:{ "Content-Type":"application/json" },
-      body: JSON.stringify({ id, state: JSON.parse(inhalt) }), keepalive: inhalt.length < 60000 && grund === "weg" });
-    if(r.status === 503){ melden("Cloud-Speicher ist noch nicht eingerichtet", false, { fehlt:true }); return; }
+      body: '{"id":"' + id + '","state":' + text + '}', keepalive: text.length < 60000 && grund === "weg" });
+    if(r.status === 503){ ohneSpeicher = true; melden("Cloud-Speicher ist noch nicht eingerichtet", false, { fehlt:true }); return; }
     if(!r.ok) throw new Error("HTTP " + r.status);
     const j = await r.json();
-    letzterInhalt = inhalt;
+    /* Wurde während der Anfrage weitergelernt, gilt nur das Gesendete als gesichert – der Rest geht beim nächsten Mal mit */
+    const zwischendurch = kanon(S) !== inhalt;
     uebernehmen(j.state);
+    letzterInhalt = zwischendurch ? inhalt : kanon(S);
     st.zeit = Date.now(); schreiben();
-    letzterLauf = Date.now();
+    letzterLauf = Date.now(); fehler = 0;
     melden("gesichert", true);
   }catch(e){
+    fehler++;
     melden(navigator.onLine === false ? "offline – wird nachgeholt" : "gerade nicht erreichbar – wird nachgeholt", false);
   }finally{
     laeuft = false;
-    if(wartet) planen(5000);
+    if(!ersterLauf) erstenAbschliessen();
+    if(fehler) planen(Math.min(10 * 60 * 1000, 8000 * Math.pow(2, fehler - 1)));   /* immer längere Pausen, solange es nicht klappt */
+    else if(dringendWartet) planen(2500);
+    else if(wartet) planen(Math.max(5000, PAUSE - (Date.now() - letzterLauf)));
   }
 }
-function planen(ms){
-  if(timer) return;
+/* frueher: einen spaeter geplanten Abgleich vorziehen */
+function planen(ms, frueher){
+  if(timer && !(frueher && Date.now() + ms < timerZeit)) return;
+  if(timer) clearTimeout(timer);
+  timerZeit = Date.now() + ms;
   timer = setTimeout(()=>{ timer = null; abgleichen("geplant"); }, ms);
 }
-/* nach jedem Speichern: gebündelt hochladen */
-function geaendert(){
+/* nach jedem Speichern: gebündelt hochladen; dringend (Leckerli, Block erledigt): gleich */
+function geaendert(dringend){
   if(!st.code && !st.aus && S.profile.placed){ einschalten(); return; }
-  if(!st.code || laeuft) { if(laeuft) wartet = true; return; }
-  if(JSON.stringify(S) === letzterInhalt) return;
-  const seit = Date.now() - letzterLauf;
-  planen(Math.max(8000, PAUSE - seit));
+  if(!st.code || ohneSpeicher) return;
+  if(laeuft){ wartet = true; if(dringend) dringendWartet = true; return; }
+  if(kanon(S) === letzterInhalt) return;
+  if(fehler){ planen(Math.min(10 * 60 * 1000, 8000 * Math.pow(2, fehler - 1))); return; }
+  if(dringend){ planen(2500, true); return; }
+  planen(Math.max(8000, PAUSE - (Date.now() - letzterLauf)));
 }
 
 /* neuen Code anlegen (erstes Gerät) */
@@ -132,11 +165,11 @@ function start(){
   else if(st.code) setTimeout(()=>abgleichen("start"), 800);
   document.addEventListener("visibilitychange", ()=>{
     if(!st.code) return;
-    if(document.visibilityState === "hidden"){ if(timer){ clearTimeout(timer); timer = null; } if(JSON.stringify(S) !== letzterInhalt) abgleichen("weg"); }
+    if(document.visibilityState === "hidden"){ if(timer){ clearTimeout(timer); timer = null; } if(kanon(S) !== letzterInhalt) abgleichen("weg"); }
     else if(Date.now() - letzterLauf > 20000) abgleichen("zurueck");
   });
-  window.addEventListener("online", ()=>{ if(st.code) abgleichen("online"); });
-  window.addEventListener("pagehide", ()=>{ if(st.code && JSON.stringify(S) !== letzterInhalt) abgleichen("weg"); });
+  window.addEventListener("online", ()=>{ if(st.code){ fehler = 0; abgleichen("online"); } });
+  window.addEventListener("pagehide", ()=>{ if(st.code && kanon(S) !== letzterInhalt) abgleichen("weg"); });
 }
 
 /* Dialog: dieses Gerät mit einem vorhandenen Code verbinden */
@@ -163,7 +196,8 @@ function verbindenSheet(vorgabe, fertig){
 
 window.SYNC = {
   verbindenSheet,
-  start, geaendert, einschalten, verbinden, trennen, jetzt: ()=>abgleichen("knopf"),
+  start, geaendert, einschalten, verbinden, trennen, nachErstem,
+  jetzt: ()=>{ ohneSpeicher = false; fehler = 0; return abgleichen("knopf"); },
   get code(){ return st.code || ""; },
   get status(){ return status; },
   link(){ return location.origin + location.pathname + "#verbinden=" + encodeURIComponent(st.code || ""); },
