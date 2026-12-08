@@ -744,7 +744,6 @@ function writingTasks(){
   return out;
 }
 V.schreiben = function(host, nav, arg, blockKey){
-  V.schreiben.pruefe = pruefeText;
   const wrap = el("div",{class:"wrap"}); host.appendChild(wrap);
   const tasks = writingTasks();
   S.writing = S.writing || { count:0, done:{} };
@@ -901,6 +900,8 @@ V.schreiben = function(host, nav, arg, blockKey){
   });
   wrap.appendChild(lst);
 };
+
+V.schreiben.pruefe = pruefeText;
 
 /* =================== TIPPS =================== */
 const KINDS = { erreur:{label:"Häufige Fehler", cls:"r"}, familier:{label:"Umgangssprache", cls:"p"},

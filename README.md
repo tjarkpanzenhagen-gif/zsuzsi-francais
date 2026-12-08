@@ -69,3 +69,17 @@ Gemeldet wird nur, wenn an dem Tag noch nicht geübt wurde.
 - **Nur im Browsertab:** die Erinnerung kommt, solange der Tab offen ist.
 - **iPhone:** eine Website kann dort nicht von allein erinnern. Die App auf den
   Home-Bildschirm legen und zusätzlich eine Erinnerung im Handy eintragen.
+
+## Entwicklermodus
+
+Versteckt, taucht in keiner Navigation auf. Öffnen:
+
+- im Browser: `#dev` an die Adresse hängen, z. B. `https://zsuzsi-francais.vercel.app/#dev`
+- in der installierten App (ohne Adresszeile): **7× schnell auf das Zsuzsi-Logo** oben links tippen
+
+Solange er an ist, steht oben ein **DEV**-Schild. **Beenden** schaltet ihn ab.
+
+Enthält: Gerätedaten und Offline-Status, alle französischen Stimmen mit Probehören
+und fester Auswahl, Vorlese-Protokoll mit Tempo und Dauer, Mikrofon-Test mit Live-Protokoll,
+Nachsprech-Test, KI-Status, Schreibprüfung zum Ausprobieren, Testbenachrichtigung,
+Fehlerprotokoll und **Diagnose kopieren** (zum Einfügen in einen Chat).

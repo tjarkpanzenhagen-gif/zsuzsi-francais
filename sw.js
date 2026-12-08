@@ -1,5 +1,5 @@
 /* Zsuzsi – Service Worker: Offline-Betrieb und Erinnerungen */
-const VERSION = "zsuzsi-v2";
+const VERSION = "zsuzsi-v3";
 const CFG = "zsuzsi-cfg";
 const CFG_KEY = "./__reminder";
 
@@ -12,7 +12,7 @@ const ASSETS = [
   "./data/grammar1.js", "./data/grammar2.js", "./data/grammar3.js",
   "./data/texts.js", "./data/listening.js", "./data/roleplays.js",
   "./data/phrases.js", "./data/placement.js",
-  "./js/core.js", "./js/ui.js", "./js/views1.js", "./js/views2.js", "./js/app.js"
+  "./js/core.js", "./js/ui.js", "./js/views1.js", "./js/views2.js", "./js/dev.js", "./js/app.js"
 ];
 
 self.addEventListener("install", e => {

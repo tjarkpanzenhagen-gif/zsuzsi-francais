@@ -349,7 +349,11 @@ const speech = {
       speech.voices = list;
       let best = null, bestS = -999;
       list.forEach(v=>{ const s = speech.score(v); if(s > bestS && s > -500){ bestS = s; best = v; } });
-      speech.frVoice = best;
+      /* Im Entwicklermodus fest gewaehlte Stimme hat Vorrang */
+      const fest = S && S.settings && S.settings.voiceURI;
+      const gewaehlt = fest ? list.find(v=>v.voiceURI === fest || v.name === fest) : null;
+      speech.frVoice = gewaehlt || best;
+      speech.autoVoice = best;
     }catch(e){}
   },
 

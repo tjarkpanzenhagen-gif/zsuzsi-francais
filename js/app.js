@@ -243,7 +243,8 @@ const NAV = [
   { k:"eigene",        label:"Eigene Wörter", icon:"plus" },
   { k:"tipps",         label:"Tipps & Fallen", icon:"bulb" },
   { k:"fortschritt",   label:"Fortschritt", icon:"chart",    tab:true },
-  { k:"einstellungen", label:"Einstellungen", icon:"settings" }
+  { k:"einstellungen", label:"Einstellungen", icon:"settings" },
+  { k:"dev",           label:"Entwickler", icon:"settings" }      /* versteckt: nur ueber #dev */
 ];
 let current = "start";
 
@@ -272,7 +273,7 @@ function render(view, arg, blockKey){
   updateHeader();
 }
 function nav(view, arg, blockKey){
-  if(!S.profile.placed && view !== "einstufung"){ render("einstufung"); return; }
+  if(!S.profile.placed && view !== "einstufung" && view !== "dev"){ render("einstufung"); return; }
   const known = NAV.some(n=>n.k===view) || view==="einstufung";
   const v = known ? view : "start";
   if(!arg && location.hash.slice(1) !== v){ try{ location.hash = v; }catch(e){} }
@@ -288,6 +289,16 @@ function updateHeader(){
   }
 }
 
+/* Kleines DEV-Schild oben, solange der Entwicklermodus an ist */
+function devPill(){
+  if(!window.DEV || !window.DEV.an() || document.getElementById("devPill")) return;
+  const top = document.getElementById("topbar");
+  const p = el("button",{type:"button",id:"devPill",class:"pill",text:"DEV",title:"Entwicklermodus",
+    style:"font-weight:800; letter-spacing:.06em; cursor:pointer; border:1px solid var(--line)",onclick:()=>nav("dev")});
+  const sb = top.querySelector(".iconbtn");
+  top.insertBefore(p, sb);
+}
+
 /* ---------- Start ---------- */
 function boot(){
   NC.load();
@@ -301,7 +312,14 @@ function boot(){
   brand.appendChild(ms.firstChild);
   brand.appendChild(el("span",{text:"Zsuzsi"}));
   brand.style.cursor = "pointer";
-  brand.addEventListener("click",()=>nav("start"));
+  /* 7x schnell auf das Logo tippen oeffnet den Entwicklermodus (auch in der installierten App ohne Adresszeile) */
+  let tipps = [];
+  brand.addEventListener("click",()=>{
+    const jetzt = Date.now();
+    tipps = tipps.filter(t=>jetzt - t < 2500); tipps.push(jetzt);
+    if(tipps.length >= 7){ tipps = []; if(window.DEV) window.DEV.setDev(true); devPill(); nav("dev"); return; }
+    if(S.profile.placed) nav("start");
+  });
   top.appendChild(brand);
   top.appendChild(el("div",{class:"sp"}));
   const pill = el("span",{class:"pill flame",id:"streakPill",style:"display:none"});
@@ -337,6 +355,7 @@ function boot(){
 
   window.addEventListener("hashchange", ()=>{
     const h = location.hash.slice(1);
+    if(h === "dev"){ if(current !== "dev") render("dev"); devPill(); return; }
     if(!S.profile.placed){ if(current !== "einstufung") render("einstufung"); return; }
     if(h && h !== current && NAV.some(n=>n.k===h)) render(h);
   });
@@ -347,7 +366,9 @@ function boot(){
     ]));
   }
 
-  if(!S.profile.placed){
+  if(location.hash.slice(1) === "dev"){
+    render("dev");
+  }else if(!S.profile.placed){
     document.body.classList.add("onboarding");
     render("einstufung");
   }else{
@@ -358,10 +379,11 @@ function boot(){
   }
 
   NC.activity.start();
+  devPill();
 
   /* Zusatzfunktionen nachladen und die Ansicht auffrischen, wenn sie da sind */
   Promise.all([ NC.speech.init(), NC.dict.init(), NC.ai.init() ]).then(()=>{
-    if(S.profile.placed && (current === "start" || current === "sprechen")) render(current);
+    if((S.profile.placed && (current === "start" || current === "sprechen")) || current === "dev") render(current);
   });
   setTimeout(()=>{ if(S.profile.placed && current === "start") updateHeader(); }, 300);
 }
