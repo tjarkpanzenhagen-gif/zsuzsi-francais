@@ -3,7 +3,7 @@
    POST /api/sync { id, state }        -> { state }  (zusammengeführt mit dem gespeicherten Stand)
    Gespeichert wird in einem privaten Vercel-Blob-Speicher. Die id ist ein Hash des Codes;
    ohne den Code kommt niemand an den Lernstand. */
-const { get, put, BlobPreconditionFailedError } = require("@vercel/blob");
+const { get, put, head, BlobPreconditionFailedError, BlobNotFoundError } = require("@vercel/blob");
 const { merge } = require("../js/merge.js");
 
 const MAX = 3 * 1024 * 1024;
@@ -23,12 +23,19 @@ function zugang(req){
   if(!oidc) return null;
   return { storeId: env[idName], oidcToken: oidc };
 }
-async function lesen(pfad, Z){
+async function lesen(pfad, Z, mitEtag){
+  /* Die ETag für das bedingte Schreiben kommt aus head() (Blob-API) und wird VOR dem Inhalt gelesen:
+     ändert sich der Stand dazwischen, schlägt das Schreiben fehl und es wird neu gelesen. */
+  let etag = "";
+  if(mitEtag){
+    try{ const h = await head(pfad, Z); etag = (h && h.etag) || ""; }
+    catch(e){ if(e instanceof BlobNotFoundError) return null; throw e; }
+  }
   const r = await get(pfad, Object.assign({ access: "private", useCache: false }, Z));
   if(!r || r.statusCode !== 200 || !r.stream) return null;
   const text = await new Response(r.stream).text();
   const j = JSON.parse(text);
-  return { state: j.state, etag: r.blob.etag };
+  return { state: j.state, etag: etag || r.blob.etag };
 }
 async function body(req){
   if(req.body && typeof req.body === "object") return req.body;
@@ -67,21 +74,25 @@ module.exports = async function handler(req, res){
     if(!/^[a-f0-9]{64}$/.test(id)) return res.status(400).json({ error: "id" });
     if(!b.state || typeof b.state !== "object" || Array.isArray(b.state)) return res.status(400).json({ error: "state" });
     const pfad = "sync/" + id + ".json";
-    for(let versuch = 0; versuch < 4; versuch++){
-      const alt = await lesen(pfad, Z);
+    const VERSUCHE = 4;
+    for(let versuch = 0; versuch < VERSUCHE; versuch++){
+      const letzter = versuch === VERSUCHE - 1;
+      const alt = await lesen(pfad, Z, true);
       const neu = alt ? merge(alt.state, b.state) : b.state;
       const text = JSON.stringify({ state: neu, t: Date.now() });
       if(text.length > MAX) return res.status(413).json({ error: "zu-gross" });
+      /* beim letzten Versuch ohne Bedingung schreiben: lieber ein seltener Wettlauf als ein Abgleich, der nie durchgeht */
+      const bedingung = letzter ? {} : (alt && alt.etag ? { ifMatch: alt.etag } : {});
       try{
         await put(pfad, text, Object.assign({ access: "private", addRandomSuffix: false, allowOverwrite: true,
-          contentType: "application/json", cacheControlMaxAge: 60, ifMatch: alt ? alt.etag : undefined }, Z));
+          contentType: "application/json", cacheControlMaxAge: 60 }, bedingung, Z));
+        res.setHeader("X-Versuche", String(versuch + 1));
         return res.status(200).json({ state: neu });
       }catch(e){
-        if(e instanceof BlobPreconditionFailedError) continue;   /* gleichzeitig vom anderen Gerät: neu lesen */
+        if(!letzter && e instanceof BlobPreconditionFailedError) continue;   /* gleichzeitig vom anderen Gerät: neu lesen */
         throw e;
       }
     }
-    return res.status(409).json({ error: "konflikt" });
   }catch(e){
     console.error("sync", e && e.message);
     return res.status(500).json({ error: "fehler" });
