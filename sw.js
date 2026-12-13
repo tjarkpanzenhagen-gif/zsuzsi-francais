@@ -1,12 +1,12 @@
 /* Zsuzsi – Service Worker: Offline-Betrieb und Erinnerungen */
-const VERSION = "zsuzsi-v7";
+const VERSION = "zsuzsi-v8";
 const CFG = "zsuzsi-cfg";
 const CFG_KEY = "./__reminder";
 
 const ASSETS = [
   "./", "./index.html", "./manifest.webmanifest", "./css/app.css",
-  "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png",
-  "./icons/apple-touch-icon.png", "./icons/icon-32.png",
+  "./icons/icon-192.png?v=2", "./icons/icon-512.png?v=2", "./icons/icon-maskable-512.png?v=2",
+  "./icons/apple-touch-icon.png?v=2", "./icons/icon-32.png?v=2",
   "./data/vocab1.js", "./data/vocab2.js", "./data/vocab3.js", "./data/vocab4.js", "./data/vocab5.js",
   "./data/verbs1.js", "./data/verbs2.js",
   "./data/grammar1.js", "./data/grammar2.js", "./data/grammar3.js",
@@ -110,8 +110,8 @@ async function maybeNotify(force) {
                : (cfg.bereit ? (cfg.name || "Klara") + ", dein Leckerli für Zsuzsi ist verdient – du musst es ihr nur noch geben! 🦴"
                              : cfg.nachholen === today ? (cfg.name || "Klara") + ", Zsuzsi hat dich vermisst! 🐶 Heute kannst du den verpassten Tag noch nachholen – dann bleibt deine Reihe."
                              : (cfg.name || "Klara") + ", Zsuzsi hat Hunger! 🐶 Schaff dein Tagesziel, dann bekommt sie ihr Leckerli."),
-    icon: "./icons/icon-192.png",
-    badge: "./icons/icon-192.png",
+    icon: "./icons/icon-192.png?v=2",
+    badge: "./icons/icon-192.png?v=2",
     tag: "zsuzsi-reminder",
     renotify: true,
     lang: "de",
