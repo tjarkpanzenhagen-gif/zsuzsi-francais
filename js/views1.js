@@ -92,12 +92,16 @@ V.start = function(host, nav){
 
   /* Streak */
   const days = [];
+  const nachholbar = NC.futter.nachholbar();
   for(let i=6;i>=0;i--){
     const k = NC.addDays(NC.today(), -i);
     const m = S.streak.days[k] || 0;
     const fed = S.zsuzsi.fed[k] || (S.zsuzsi.dose && S.zsuzsi.dose[k] ? "dose" : "");
-    days.push(el("i", { class: fed ? "on" : (m > 0 ? "half" : ""),
-      title:NC.deDate(k)+": "+Math.round(m)+" Min"+(fed === "dose" ? " · aus der Vorratsdose" : fed ? " · "+NC.leckerliById(fed).name : "") }, fed ? [fed === "dose" ? "🥫" : NC.leckerliById(fed).e] : null));
+    const nachAm = NC.nachgeholtAm(fed);
+    const offen = !fed && nachholbar.indexOf(k) >= 0;
+    days.push(el("i", { class: fed ? "on" : offen ? "nach" : (m > 0 ? "half" : ""),
+      title:NC.deDate(k)+": "+Math.round(m)+" Min"+(fed === "dose" ? " · aus der Vorratsdose" : nachAm ? " · nachgeholt am "+NC.deDate(nachAm) : fed ? " · "+NC.leckerliById(fed).name : offen ? " · kann heute nachgeholt werden" : "") },
+      fed ? [fed === "dose" ? "🥫" : NC.leckerliById(fed).e] : offen ? ["⏳"] : null));
   }
   wrap.appendChild(card([
     el("div", { class:"row" }, [
@@ -107,7 +111,7 @@ V.start = function(host, nav){
     ]),
     el("div", { class:"cal", style:"margin-top:11px" }, days),
     el("p", { class:"tiny muted", style:"margin-top:9px",
-              text:"Mit Leckerli = Zsuzsi wurde gefüttert. Rekord: "+NC.futter.beste()+" "+NC.plural(NC.futter.beste(),"Tag","Tage")+" · insgesamt "+Math.round(S.stats.minutes)+" "+NC.plural(Math.round(S.stats.minutes),"Minute","Minuten")+" gelernt" })
+              text:(nachholbar.length ? "⏳ = heute noch nachholbar, dann sind es wieder "+NC.futter.reiheGerettet()+" Tage. " : "")+"Mit Leckerli = Zsuzsi wurde gefüttert. Rekord: "+NC.futter.beste()+" "+NC.plural(NC.futter.beste(),"Tag","Tage")+" · insgesamt "+Math.round(S.stats.minutes)+" "+NC.plural(Math.round(S.stats.minutes),"Minute","Minuten")+" gelernt" })
   ], "flat"));
 
   /* Schnellzugriff */

@@ -7,8 +7,8 @@ const { card, btn, chip, lvlChip, bar, ring, banner, mascot, icon, Runner, sheet
 
 /* ---------- Daten zusammenstellen ---------- */
 function buildData(){
-  /* Die vier Wortschatzdateien überschneiden sich bei häufigen Wörtern: Dubletten herausnehmen */
-  const raw = [].concat(window.VOCAB1||[], window.VOCAB2||[], window.VOCAB3||[], window.VOCAB4||[]);
+  /* Die Wortschatzdateien überschneiden sich bei häufigen Wörtern: Dubletten herausnehmen */
+  const raw = [].concat(window.VOCAB1||[], window.VOCAB2||[], window.VOCAB3||[], window.VOCAB4||[], window.VOCAB5||[]);
   const seen = {}, vocab = [];
   raw.forEach(v=>{
     /* Akzente gehoeren zum Wort: sale (schmutzig) und sale (salzig) sind zwei Eintraege */
@@ -401,8 +401,11 @@ function boot(){
      wurde Zsuzsi gestern auf dem anderen Geraet gefuettert */
   function doseNachsehen(){
     if(!S.profile.placed) return;
+    const frueher = NC.futter.regelnNachziehen();   /* einmalig: neue Regeln der Vorratsdose */
     const tage = NC.futter.dosePruefen();
-    if(tage) setTimeout(()=>window.FUTTER.doseHinweis(tage), 900);
+    if(frueher || tage){ updateHeader(); if(current === "start" && !document.querySelector(".sheet")) render("start"); }
+    if(frueher) setTimeout(()=>window.FUTTER.regelnHinweis(frueher, tage), 900);
+    else if(tage) setTimeout(()=>window.FUTTER.doseHinweis(tage), 900);
   }
   window.SYNC.nachErstem(doseNachsehen);
   /* App bleibt auf dem Handy oft tagelang offen: beim Zurueckkommen an einem neuen Tag alles auffrischen */

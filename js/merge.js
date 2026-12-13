@@ -128,7 +128,12 @@ function merge(a, b){
   o.streak = { current: s.current, best: Math.max(num(sa.best), num(sb.best), s.best), last: s.last, days };   /* Reihenfolge wie im Speicher */
 
   const za = isObj(a.zsuzsi) ? a.zsuzsi : {}, zb = isObj(b.zsuzsi) ? b.zsuzsi : {};
-  const fed = jeSchluessel(za.fed, zb.fed, (x, y)=>bNeuer ? y : x);
+  /* am Tag selbst gefuettert schlaegt nachgeholt ("sorte@datum") */
+  const fed = jeSchluessel(za.fed, zb.fed, (x, y)=>{
+    const xn = str(x).indexOf("@") >= 0, yn = str(y).indexOf("@") >= 0;
+    if(xn !== yn) return xn ? y : x;
+    return bNeuer ? y : x;
+  });
   /* Extras: hoechstens drei am Tag, auch wenn zwei Geraete getrennt gefuettert haben */
   const bonus = jeSchluessel(za.bonus, zb.bonus, (x, y)=>Object.assign({}, isObj(x) ? x : {}, isObj(y) ? y : {}));
   Object.keys(bonus).forEach(k=>{
@@ -144,9 +149,11 @@ function merge(a, b){
   Object.keys(dose).forEach(k=>{ if(fed[k]) delete dose[k]; });
   const [tNeu, tAlt] = neuer("traegt").map(s=>isObj(s.zsuzsi) ? s.zsuzsi : {});
   const zahl = Object.keys(fed).length + Object.keys(bonus).reduce((n, k)=>n + Object.keys(bonus[k] || {}).length, 0);
-  o.zsuzsi = { fed, bonus, dose, given: Math.max(zahl, num(za.given), num(zb.given)),
+  o.zsuzsi = Object.assign({}, bNeuer ? za : zb, bNeuer ? zb : za, {
+               fed, bonus, dose, given: Math.max(zahl, num(za.given), num(zb.given)),
                gemeldet: [str(za.gemeldet), str(zb.gemeldet)].sort().pop(),
-               traegt: str(tNeu.traegt) || str(tAlt.traegt) };
+               traegt: str(tNeu.traegt) || str(tAlt.traegt),
+               regeln: Math.max(num(za.regeln), num(zb.regeln)) });
 
   const ta = a.stats || {}, tb = b.stats || {};
   o.stats = {};

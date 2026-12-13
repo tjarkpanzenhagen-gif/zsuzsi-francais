@@ -556,3 +556,8 @@ body.onboarding .shell{max-width:720px}
 .sache span{font-size:.7rem; color:var(--muted); line-height:1.25}
 .sache[aria-pressed="true"]{border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-glow)}
 .sache.zu{cursor:not-allowed}
+.sache{position:relative}
+.sache em{font-size:.72rem; font-style:italic; color:var(--accent-ink); line-height:1.2}
+.sache.zu em{color:var(--muted)}
+.sache-neu{position:absolute; top:5px; right:5px; font-style:normal; font-size:.62rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase; padding:1px 6px; border-radius:99px; background:var(--accent); color:#fff}
+.cal i.nach{outline:1.5px dashed var(--accent); outline-offset:-2px}

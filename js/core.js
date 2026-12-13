@@ -351,22 +351,24 @@ const activity = {
 /* ---------- Zsuzsi fuettern (statt Flammen-Serie) ----------
    Wer das Tagesziel schafft, verdient ein Leckerli – geben muss Klara es selbst. */
 const LECKERLI = [
-  { id:"huhn",   name:"Hühnchen-Happen",     e:"🍗" },
-  { id:"kaese",  name:"Camembert-Würfel",    e:"🧀" },
-  { id:"keks",   name:"Leberwurst-Keks",     e:"🍪" },
-  { id:"knochen",name:"Kauknochen",          e:"🦴" },
-  { id:"apfel",  name:"Apfelstückchen",      e:"🍎" },
-  { id:"lachs",  name:"Lachs-Leckerli",      e:"🐟" },
-  { id:"croiss", name:"Croissant-Eckchen",   e:"🥐" },
-  { id:"moehre", name:"Möhrchen",            e:"🥕" },
-  { id:"baguette",name:"Baguette-Kruste",    e:"🥖" },
-  { id:"ei",     name:"Stückchen Rührei",    e:"🍳" }
+  { id:"huhn",   name:"Hühnchen-Happen",     e:"🍗", fr:"un morceau de poulet" },
+  { id:"kaese",  name:"Camembert-Würfel",    e:"🧀", fr:"un dé de camembert" },
+  { id:"keks",   name:"Leberwurst-Keks",     e:"🍪", fr:"un biscuit au pâté" },
+  { id:"knochen",name:"Kauknochen",          e:"🦴", fr:"un os à mâcher" },
+  { id:"apfel",  name:"Apfelstückchen",      e:"🍎", fr:"un morceau de pomme" },
+  { id:"lachs",  name:"Lachs-Leckerli",      e:"🐟", fr:"une friandise au saumon" },
+  { id:"croiss", name:"Croissant-Eckchen",   e:"🥐", fr:"un bout de croissant" },
+  { id:"moehre", name:"Möhrchen",            e:"🥕", fr:"une petite carotte" },
+  { id:"baguette",name:"Baguette-Kruste",    e:"🥖", fr:"un quignon de baguette" },
+  { id:"ei",     name:"Stückchen Rührei",    e:"🍳", fr:"un peu d'œufs brouillés" }
 ];
 function leckerliFuer(tag){
   let h = 7; for(let i = 0; i < tag.length; i++) h = (h * 31 + tag.charCodeAt(i)) >>> 0;
   return LECKERLI[h % LECKERLI.length];
 }
-function leckerliById(id){ return LECKERLI.find(l=>l.id === id) || LECKERLI[0]; }
+/* nachgeholte Tage stehen als "sorte@nachgeholt-am" im Napf */
+function leckerliById(id){ const k = String(id || "").split("@")[0]; return LECKERLI.find(l=>l.id === k) || LECKERLI[0]; }
+function nachgeholtAm(wert){ const t = String(wert || "").split("@"); return t.length > 1 ? t[1] : ""; }
 /* Fruehere Lerntage zaehlen als gefuettert, damit die bisherige Reihe nicht verloren geht */
 function futterNachtragen(st){
   const ziel = (st.profile && st.profile.dailyMin) || 30;
@@ -386,17 +388,36 @@ const EXTRAS = [
   { id:"jubilaeum", e:"🦴", name:"Riesenknochen",  grund:"eine ganze Woche am Stück gefüttert",
     ok:()=>futter.heuteGefuettert() && futter.reihe() > 0 && futter.reihe() % 7 === 0 }
 ];
-/* Zsuzsis Sachen: werden mit der Gesamtzahl der Leckerli freigeschaltet */
+/* Zsuzsis Sachen: werden mit der Gesamtzahl der Leckerli freigeschaltet.
+   Je Platz (Kopf, Ohr, Augen, Hals) trägt sie eine Sache, die Plätze lassen sich kombinieren. */
 const SACHEN = [
-  { id:"schleife", name:"Rote Schleife",        ab:3 },
-  { id:"beret",    name:"Baskenmütze",          ab:10 },
-  { id:"tuch",     name:"Bleu-blanc-rouge-Tuch", ab:25 },
-  { id:"brille",   name:"Sonnenbrille",         ab:45 },
-  { id:"kranz",    name:"Blumenkranz",          ab:70 },
-  { id:"krone",    name:"Krönchen",             ab:100 }
+  { id:"schleife",   name:"Rote Schleife",          fr:"le nœud",                 platz:"ohr",   ab:3 },
+  { id:"halsband",   name:"Halsband mit Glöckchen", fr:"le collier à grelot",     platz:"hals",  ab:6 },
+  { id:"beret",      name:"Baskenmütze",            fr:"le béret",                platz:"kopf",  ab:10 },
+  { id:"bluemchen",  name:"Gänseblümchen",          fr:"la pâquerette",           platz:"ohr",   ab:16 },
+  { id:"tuch",       name:"Bleu-blanc-rouge-Tuch",  fr:"le foulard",              platz:"hals",  ab:25 },
+  { id:"echarpe",    name:"Ringelschal",            fr:"l'écharpe",               platz:"hals",  ab:35 },
+  { id:"brille",     name:"Sonnenbrille",           fr:"les lunettes de soleil",  platz:"augen", ab:45 },
+  { id:"lesebrille", name:"Lesebrille",             fr:"les lunettes de lecture", platz:"augen", ab:55 },
+  { id:"kranz",      name:"Blumenkranz",            fr:"la couronne de fleurs",   platz:"kopf",  ab:70 },
+  { id:"marin",      name:"Matrosenmütze",          fr:"le bonnet de marin",      platz:"kopf",  ab:85 },
+  { id:"krone",      name:"Krönchen",               fr:"la couronne",             platz:"kopf",  ab:100 },
+  { id:"toque",      name:"Kochmütze",              fr:"la toque de chef",        platz:"kopf",  ab:125 },
+  { id:"diplom",     name:"Doktorhut",              fr:"le chapeau de diplômé",   platz:"kopf",  ab:160 }
 ];
+const PLAETZE = ["kopf","ohr","augen","hals"];
+function sacheById(id){ return SACHEN.find(x=>x.id === id) || null; }
+/* "beret+brille" -> ["beret","brille"]; "ohne" = bewusst ohne alles; "" = noch nie gewaehlt */
+function outfit(wert){
+  const w = String(wert || "");
+  if(!w || w === "ohne") return [];
+  return w.split("+").filter(id=>sacheById(id));
+}
+const DOSE_MAX = 3;
 const futter = {
   ziel(){ return S.profile.dailyMin || 30; },
+  /* jeder nachgeholte Tag braucht heute ein halbes Tagesziel mehr */
+  halbziel(){ return Math.max(10, Math.round(futter.ziel() / 2)); },
   z(){ const z = S.zsuzsi; z.fed = z.fed || {}; z.bonus = z.bonus || {}; z.dose = z.dose || {}; return z; },
   verdient(){ return planProgress() >= 1 || minutesToday() >= futter.ziel(); },
   heuteGefuettert(){ return !!futter.z().fed[today()]; },
@@ -409,9 +430,51 @@ const futter = {
     const offen = gegeben >= 3 ? [] : verdient.filter(x=>!heute[x.id]).slice(0, 3 - gegeben);
     return { verdient, gegeben, offen, heute };
   },
+  /* ---- Nachholen ----
+     Ein oder zwei verpasste Tage lassen sich am Tag danach (oder dem Tag darauf) nachholen:
+     erst das normale Leckerli, dann je verpasstem Tag ein halbes Tagesziel mehr. */
+  luecke(){
+    const t = today();
+    let ende = addDays(t, -1);
+    if(futter.satt(ende)){ ende = addDays(t, -2); if(futter.satt(ende)) return []; }
+    const tage = [];
+    let k = ende;
+    while(!futter.satt(k)){
+      tage.unshift(k);
+      if(tage.length > 2) return [];          /* zu lange her: da hilft nur ein Neuanfang */
+      k = addDays(k, -1);
+    }
+    /* davor muss eine Reihe stehen, sonst gibt es nichts zu retten */
+    return tage;
+  },
+  nachholbar(){
+    const l = futter.luecke();
+    if(!l.length) return [];
+    const vorher = addDays(l[0], -1);
+    return futter.satt(vorher) ? l : [];
+  },
+  nachgeholtHeute(){ const z = futter.z(); return Object.keys(z.fed).filter(k=>nachgeholtAm(z.fed[k]) === today()).length; },
+  /* Minuten, die heute fuer das naechste Nachhol-Leckerli noetig sind */
+  nachholZiel(){ return futter.ziel() + (futter.nachgeholtHeute() + 1) * futter.halbziel(); },
+  /* wie lang die Reihe waere, wenn die Luecke geschlossen ist */
+  reiheGerettet(){
+    const offen = futter.nachholbar();
+    if(!offen.length) return futter.reihe();
+    let k = futter.satt(today()) ? today() : addDays(today(), -1);
+    let n = 0;
+    while(futter.satt(k) || offen.indexOf(k) >= 0){ n++; k = addDays(k, -1); }
+    return n;
+  },
   /* naechstes Leckerli, das Klara jetzt geben kann (oder null) */
   naechstes(){
     if(futter.verdient() && !futter.heuteGefuettert()) return Object.assign({ art:"haupt" }, futter.heute());
+    if(futter.heuteGefuettert()){
+      const offen = futter.nachholbar();
+      if(offen.length && minutesToday() >= futter.nachholZiel()){
+        const tag = offen[offen.length - 1];   /* von gestern rueckwaerts schliessen */
+        return Object.assign({ art:"nach", tag }, leckerliFuer(tag));
+      }
+    }
     const ex = futter.extras();
     if(ex.gegeben < 3 && ex.offen.length) return Object.assign({ art:"extra" }, ex.offen[0]);
     return null;
@@ -420,6 +483,10 @@ const futter = {
   /* wie weit bis zum (naechsten) Leckerli: 0..1 */
   fortschritt(){
     if(!futter.heuteGefuettert()) return futter.verdient() ? 1 : Math.max(planProgress(), clamp(minutesToday() / futter.ziel(), 0, 1));
+    if(futter.nachholbar().length){
+      const z = futter.nachholZiel(), von = z - futter.halbziel();
+      return clamp((minutesToday() - von) / (z - von), 0, 1);
+    }
     const ziel = minutesToday() >= 2 * futter.ziel() ? 3 * futter.ziel() : 2 * futter.ziel();
     return clamp(minutesToday() / ziel, 0, 1);
   },
@@ -428,20 +495,45 @@ const futter = {
     if(!n) return null;
     const z = futter.z();
     const vorher = futter.sachenFrei().length;
+    const reiheVorher = futter.reihe();
     if(n.art === "haupt") z.fed[today()] = n.id;
+    else if(n.art === "nach"){ z.fed[n.tag] = n.id + "@" + today(); delete z.dose[n.tag]; }
     else{ z.bonus[today()] = z.bonus[today()] || {}; z.bonus[today()][n.id] = true; }
     z.given = futter.gesamt();
     const neu = futter.sachenFrei();
-    if(neu.length > vorher){ z.traegt = neu[neu.length - 1].id; n.neueSache = neu[neu.length - 1]; }
+    if(neu.length > vorher){
+      const s = neu[neu.length - 1];
+      futter.anziehen(s.id, true);
+      n.neueSache = s;
+    }
+    if(n.art === "nach" && !futter.nachholbar().length && futter.reihe() > reiheVorher) n.gerettet = futter.reihe();
     saveNow();
     try{ window.SYNC && window.SYNC.geaendert(true); }catch(e){}   /* gleich sichern, nicht erst in 90 s */
     return n;
   },
   gesamt(){ const z = futter.z(); return Object.keys(z.fed).length + Object.keys(z.bonus).reduce((a, k)=>a + Object.keys(z.bonus[k] || {}).length, 0); },
-  heuteAnzahl(){ const z = futter.z(); return (z.fed[today()] ? 1 : 0) + Object.keys(z.bonus[today()] || {}).length; },
+  heuteAnzahl(){ const z = futter.z(); return (z.fed[today()] ? 1 : 0) + Object.keys(z.bonus[today()] || {}).length + futter.nachgeholtHeute(); },
   sachenFrei(){ const g = futter.gesamt(); return SACHEN.filter(x=>g >= x.ab); },
   naechsteSache(){ const g = futter.gesamt(); return SACHEN.find(x=>g < x.ab) || null; },
-  /* ein Tag zaehlt fuer die Reihe, wenn gefuettert oder aus der Vorratsdose */
+  /* Was Zsuzsi gerade traegt (Liste von Sachen). Noch nie gewaehlt: die zuletzt freigeschaltete. */
+  outfit(){
+    const w = futter.z().traegt || "";
+    const frei = futter.sachenFrei().map(x=>x.id);
+    if(!w){ const f = futter.sachenFrei(); return f.length ? [f[f.length - 1].id] : []; }
+    return outfit(w).filter(id=>frei.indexOf(id) >= 0);
+  },
+  /* an- oder ausziehen; eine Sache auf demselben Platz wird ersetzt */
+  anziehen(id, nurAn){
+    const s = sacheById(id);
+    if(!s || futter.gesamt() < s.ab) return;
+    let o = futter.outfit();
+    if(o.indexOf(id) >= 0){ if(!nurAn) o = o.filter(x=>x !== id); }
+    else o = o.filter(x=>{ const y = sacheById(x); return y && y.platz !== s.platz; }).concat([id]);
+    o.sort((a, b)=>PLAETZE.indexOf(sacheById(a).platz) - PLAETZE.indexOf(sacheById(b).platz));
+    futter.z().traegt = o.length ? o.join("+") : "ohne";
+  },
+  ausziehen(){ futter.z().traegt = "ohne"; },
+  /* ein Tag zaehlt fuer die Reihe, wenn gefuettert, nachgeholt oder aus der Vorratsdose */
   satt(k){ const z = futter.z(); return !!(z.fed[k] || z.dose[k]); },
   reihe(){
     let k = futter.satt(today()) ? today() : addDays(today(), -1);
@@ -458,8 +550,10 @@ const futter = {
     return out;
   },
   beste(){ return Math.max(0, ...futter.laeufe()); },
-  /* Vorratsdose: je 7 gefuetterte Tage am Stueck ein Notfall-Leckerli, hoechstens 2 auf Vorrat.
-     Tag fuer Tag durchgehen: gefuettert zaehlt mit, ein Dosen-Tag nimmt eins heraus, eine Luecke setzt die Reihe zurueck. */
+  /* Vorratsdose: am 3. und 7. Tag am Stueck je ein Notfall-Leckerli, danach jede volle Woche eins,
+     hoechstens drei auf Vorrat. Tag fuer Tag durchgehen: gefuettert zaehlt mit,
+     ein Dosen-Tag nimmt eins heraus, eine Luecke setzt nur die Reihe zurueck. */
+  dosePlus(reihe){ return reihe === 3 || reihe % 7 === 0; },
   vorrat(){
     const z = futter.z();
     const tage = Object.keys(z.fed).concat(Object.keys(z.dose)).filter((k, i, a)=>a.indexOf(k) === i).sort();
@@ -467,24 +561,66 @@ const futter = {
     tage.forEach(k=>{
       reihe = (prev && daysBetween(prev, k) === 1) ? reihe + 1 : 1;
       prev = k;
-      if(z.fed[k]){ if(reihe % 7 === 0) dose = Math.min(2, dose + 1); }
+      if(z.fed[k]){ if(futter.dosePlus(reihe)) dose = Math.min(DOSE_MAX, dose + 1); }
       else dose = Math.max(0, dose - 1);
     });
     return dose;
   },
-  /* verpasste Tage aus der Dose ueberbruecken (gestern und vorgestern), damit die Reihe haelt */
+  /* wie viele gefuetterte Tage noch bis zum naechsten Notfall-Leckerli (0 = Dose voll) */
+  bisDose(){
+    if(futter.vorrat() >= DOSE_MAX) return 0;
+    let n = futter.reihe() + 1, schritte = 1;
+    while(!futter.dosePlus(n)){ n++; schritte++; }
+    return schritte;
+  },
+  /* verpasste Tage aus der Dose ueberbruecken: eine Luecke von bis zu drei Tagen direkt vor heute.
+     Reicht die Dose nicht fuer alle, nimmt sie die aeltesten – den Rest kann Klara heute nachholen. */
   dosePruefen(){
     const z = futter.z();
-    const gestern = addDays(today(), -1), vorgestern = addDays(today(), -2), davor = addDays(today(), -3);
     const luecken = [];
-    if(!futter.satt(gestern)){
-      if(futter.satt(vorgestern)) luecken.push(gestern);
-      else if(futter.satt(davor)) luecken.push(vorgestern, gestern);
-    }
-    if(!luecken.length || futter.vorrat() < luecken.length) return 0;
-    luecken.forEach(k=>{ z.dose[k] = true; });
+    let k = addDays(today(), -1);
+    while(!futter.satt(k) && luecken.length <= 3){ luecken.unshift(k); k = addDays(k, -1); }
+    if(!luecken.length || luecken.length > 3 || !futter.satt(k)) return 0;
+    const n = Math.min(futter.vorrat(), luecken.length);
+    if(!n) return 0;
+    luecken.slice(0, n).forEach(t=>{ z.dose[t] = true; });
     save();
-    return luecken.length;
+    return n;
+  },
+  /* Einmalig mit den neuen Regeln durch die bisherigen Tage gehen: Luecken, die die Dose nach den
+     neuen Regeln schon damals geschlossen haette, werden nachtraeglich ueberbrueckt. */
+  regelnNachziehen(){
+    const z = futter.z();
+    if(z.regeln >= 2) return 0;
+    z.regeln = 2;
+    const tage = Object.keys(z.fed).concat(Object.keys(z.dose)).filter((k, i, a)=>a.indexOf(k) === i).sort();
+    if(!tage.length){ save(); return 0; }
+    const gestern = addDays(today(), -1);
+    let k = tage[0], dose = 0, reihe = 0, neu = 0;
+    while(k < today()){
+      if(futter.satt(k)){
+        reihe++;
+        if(z.fed[k]){ if(futter.dosePlus(reihe)) dose = Math.min(DOSE_MAX, dose + 1); }
+        else dose = Math.max(0, dose - 1);
+        k = addDays(k, 1);
+        continue;
+      }
+      /* Luecke: wie lang, und geht es danach weiter? */
+      const luecke = [];
+      let j = k;
+      while(j <= gestern && !futter.satt(j) && luecke.length <= 3){ luecke.push(j); j = addDays(j, 1); }
+      const innen = j <= gestern && futter.satt(j);
+      if(innen && luecke.length <= 3 && dose >= luecke.length){
+        luecke.forEach(t=>{ z.dose[t] = true; });
+        neu += luecke.length;
+        continue;   /* die Dosen-Tage werden im naechsten Durchlauf mitgezaehlt */
+      }
+      reihe = 0;
+      k = j > k ? j : addDays(k, 1);
+      while(k < today() && !futter.satt(k)) k = addDays(k, 1);
+    }
+    save();
+    return neu;
   },
   seitLetztem(){
     const z = futter.z();
@@ -493,9 +629,14 @@ const futter = {
     return daysBetween(tage[tage.length - 1], today());
   },
   laune(){
-    if(futter.heuteGefuettert()) return futter.bereit() ? { mood:"party", text:"hätte gern noch ein Extra" }
-                                                        : { mood:"happy", text:"satt und glücklich" };
+    const offen = futter.nachholbar().length;
+    if(futter.heuteGefuettert()){
+      if(futter.bereit()) return { mood:"party", text: futter.naechstes().art === "nach" ? "freut sich aufs Nachholen" : "hätte gern noch ein Extra" };
+      if(offen) return { mood:"calm", text:"hofft aufs Nachholen" };
+      return { mood:"happy", text:"satt und glücklich" };
+    }
     if(futter.bereit()) return { mood:"party", text:"wartet aufs Leckerli" };
+    if(offen) return { mood:"think", text:"hat dich vermisst" };
     const d = futter.seitLetztem();
     if(d === null || d <= 1) return { mood:"calm", text:"freut sich aufs Leckerli" };
     if(d === 2) return { mood:"think", text:"hat Hunger" };
@@ -851,7 +992,8 @@ const remind = {
         time: S.profile.reminder || "20:00",
         lastDone: futter.heuteGefuettert() ? today() : "",
         name: vorname(),
-        bereit: futter.bereit()
+        bereit: futter.bereit(),
+        nachholen: futter.nachholbar().length ? today() : ""
       }});
     }catch(e){}
   },
@@ -1074,7 +1216,7 @@ window.NC = {
   srs, SKILLS, logAnswer, accuracy, coverage, skillScore, weakestSkills, overallLevel, levelLabel,
   saveStill, fill, KEY,
   vorname, anrede,
-  futter, LECKERLI, leckerliById, EXTRAS, SACHEN,
+  futter, LECKERLI, leckerliById, nachgeholtAm, EXTRAS, SACHEN, PLAETZE, sacheById, outfit, DOSE_MAX,
   touchDay, currentStreak, minutesToday, streakAlive, activity,
   speech, dict, ai, remind,
   BLOCK_DEFS, buildPlan, planProgress, finishBlock,

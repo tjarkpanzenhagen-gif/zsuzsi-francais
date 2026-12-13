@@ -9,7 +9,7 @@ zusätzlich in der Cloud gesichert, damit iPhone, iPad und Computer denselben St
 - **Einstufungstest** (22 Aufgaben, aufsteigend) und daraus ein persönlicher Lernplan
 - **Tagesplan**, der sich jeden Tag neu baut: die schwächsten Kompetenzen zuerst,
   Wortschatz fest eingeplant, nie nur Vokabeln
-- **953 Vokabeln** mit Artikel, Plural, weiblicher Form, Beispielsatz und Fallenhinweis
+- **1041 Vokabeln** (neu: Tiere, Kleidung & Mode, Wetter & Jahreszeiten) mit Artikel, Plural, weiblicher Form, Beispielsatz und Fallenhinweis
 - **28 Grammatiklektionen** mit Erklärung, Tabellen, Stolpersteinen und 336 Übungen
 - **64 Verben** in sechs Zeiten inklusive passé simple
 - **18 Lesetexte**, **19 Hördialoge**, **16 Rollenspiele**, **123 Tipp- und Fehlerkarten**
@@ -23,10 +23,14 @@ zusätzlich in der Cloud gesichert, damit iPhone, iPad und Computer denselben St
 - **Eigene Vokabelliste**, Wiederholungssystem nach SM-2, Fortschrittsseite
 - **Zsuzsi füttern statt Streak**: Tagesziel geschafft → ein Leckerli, das Klara Zsuzsi selbst
   gibt. Extra-Leckerli fürs doppelte und dreifache Tagesziel, die komplette Einheit und jede
-  volle Woche (höchstens drei am Tag). Je 7 Tage am Stück ein Notfall-Leckerli in der
-  Vorratsdose, das einen verpassten Tag überbrückt. Mit allen Leckerli zusammen werden Sachen
-  für Zsuzsi frei (Schleife, Baskenmütze, Tuch, Sonnenbrille, Blumenkranz, Krönchen).
-  Alles auf einen Blick in „Zsuzsis Ecke“ (Napf auf der Startseite antippen).
+  volle Woche (höchstens drei am Tag). Am 3. und 7. Tag am Stück und danach jede volle Woche
+  ein Notfall-Leckerli in der Vorratsdose (höchstens drei), das verpasste Tage von allein überbrückt.
+  **Nachholen:** Ein oder zwei verpasste Tage lassen sich am Tag danach (oder dem Tag darauf)
+  nachholen – erst das Tagesziel, dann je verpasstem Tag ein halbes Tagesziel mehr; die Reihe
+  bleibt dann ganz. Mit allen Leckerli zusammen werden 13 Sachen für Zsuzsi frei (Schleife,
+  Halsband, Baskenmütze, Gänseblümchen, Tuch, Ringelschal, Sonnenbrille, Lesebrille, Blumenkranz,
+  Matrosenmütze, Krönchen, Kochmütze, Doktorhut) – je mit französischem Namen und kombinierbar
+  (Kopf, Ohr, Augen, Hals). Alles auf einen Blick in „Zsuzsis Ecke“ (Napf auf der Startseite antippen).
 - **Zehn Designs** zum Umschalten in den Einstellungen (Salbei, Lavendel, Rosé, Côte d'Azur,
   Croissant, Papier, Paris la nuit, Bordeaux …)
 - **Vorlesen** mit der besten französischen Stimme des Geräts (natürliche Stimmen vor

@@ -51,14 +51,27 @@ const SACHE_SVG = {
   kranz: '<g><path d="M18 21q14-10 28 0" stroke="#5f9b5a" stroke-width="1.6" fill="none"/>'
     + [[19,20.4,"#f29bb8"],[24.2,16.6,"#f6d365"],[32,15,"#f29bb8"],[39.8,16.6,"#f6d365"],[45,20.4,"#f29bb8"]]
       .map(c=>'<circle cx="'+c[0]+'" cy="'+c[1]+'" r="2.7" fill="'+c[2]+'"/><circle cx="'+c[0]+'" cy="'+c[1]+'" r=".9" fill="#fff" opacity=".8"/>').join("") + '</g>',
-  krone: '<g><path d="M23.4 16.4L25 7l4.6 5.2L32 4.8l2.4 7.4L39 7l1.6 9.4z" fill="#e8b931" stroke="#b8860b" stroke-width=".9" stroke-linejoin="round"/><circle cx="32" cy="12.8" r="1.4" fill="#d64545"/><circle cx="27" cy="13.8" r="1" fill="#3f7fd6"/><circle cx="37" cy="13.8" r="1" fill="#3f7fd6"/></g>'
+  krone: '<g><path d="M23.4 16.4L25 7l4.6 5.2L32 4.8l2.4 7.4L39 7l1.6 9.4z" fill="#e8b931" stroke="#b8860b" stroke-width=".9" stroke-linejoin="round"/><circle cx="32" cy="12.8" r="1.4" fill="#d64545"/><circle cx="27" cy="13.8" r="1" fill="#3f7fd6"/><circle cx="37" cy="13.8" r="1" fill="#3f7fd6"/></g>',
+  halsband: '<g><path d="M19.2 45.2q12.8 6.2 25.6 0" stroke="#3f6fc4" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M19.2 45.2q12.8 6.2 25.6 0" stroke="#fff" stroke-width=".7" stroke-dasharray="1.4 2.6" fill="none" opacity=".7"/><circle cx="32" cy="51.4" r="2.8" fill="#e8b931" stroke="#b8860b" stroke-width=".8"/><path d="M30.4 51.8h3.2" stroke="#8a6a14" stroke-width=".8" stroke-linecap="round"/><circle cx="31.1" cy="50.4" r=".6" fill="#fff" opacity=".7"/></g>',
+  bluemchen: '<g>' + [0,60,120,180,240,300].map(a=>'<ellipse cx="19.4" cy="15.2" rx="1.5" ry="3" fill="#fff" stroke="#e4ddd2" stroke-width=".4" transform="rotate('+a+' 19.4 18.2)"/>').join("") + '<circle cx="19.4" cy="18.2" r="1.9" fill="#f2c230"/></g>',
+  echarpe: '<g><path d="M18 44.4q14 7.4 28 0" stroke="#c8423f" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M18 44.4q14 7.4 28 0" stroke="#fbf7f2" stroke-width="5" stroke-dasharray="1.8 3" fill="none"/><path d="M38.4 47.6l5.4-.8 1.6 11.4-5.4.8z" fill="#c8423f"/><path d="M39 51.4l5.4-.8M39.6 55.4l5.4-.8" stroke="#fbf7f2" stroke-width="1.6"/><path d="M40.6 59.2l.5 2M42.4 59l.5 2M44.2 58.7l.5 2" stroke="#c8423f" stroke-width=".9" stroke-linecap="round"/></g>',
+  lesebrille: '<g fill="#fff" fill-opacity=".14" stroke="#7a4f2a" stroke-width="1.5"><circle cx="24" cy="31.8" r="5.7"/><circle cx="40" cy="31.8" r="5.7"/></g><path d="M29.7 31.2q2.3-1.8 4.6 0M18.3 31l-2.4-1.2M45.7 31l2.4-1.2" stroke="#7a4f2a" stroke-width="1.4" fill="none" stroke-linecap="round"/>',
+  marin: '<g><path d="M21 13.6h22v3.8q-11 2.6-22 0z" fill="#22305a"/><ellipse cx="32" cy="12.6" rx="14.4" ry="4.2" fill="#fbfbfb" stroke="#d6d2cc" stroke-width=".7"/><path d="M21.4 16.4q10.6 2.2 21.2 0" stroke="#e8b931" stroke-width=".6" fill="none"/><circle cx="32" cy="8.8" r="2.8" fill="#d64545"/><circle cx="31.1" cy="8" r=".8" fill="#fff" opacity=".45"/></g>',
+  toque: '<g fill="#fdfdfd" stroke="#d9d5cf" stroke-width=".8"><circle cx="24.6" cy="9.4" r="5"/><circle cx="39.4" cy="9.4" r="5"/><circle cx="32" cy="6.6" r="6"/><path d="M22.4 10.4h19.2v6.4q-9.6 2-19.2 0z" stroke="none"/><path d="M22.2 12.6h19.6v4.6q-9.8 2-19.6 0z"/></g>',
+  diplom: '<g><path d="M23 12.6v3.6q9 3.4 18 0v-3.6z" fill="#1f1f27"/><path d="M32 5l16.4 5.4L32 15.8 15.6 10.4z" fill="#2a2a33" stroke="#15151b" stroke-width=".6" stroke-linejoin="round"/><circle cx="32" cy="10.4" r=".9" fill="#e8b931"/><path d="M32 10.4l12.2 2.4v6.6" stroke="#e8b931" stroke-width="1" fill="none" stroke-linecap="round"/><path d="M43.2 19l1-0.2 1 0.2.4 3.4h-2.8z" fill="#e8b931"/></g>'
 };
 const SACHE_DEFS = '<defs><linearGradient id="zsTri" x1="0" x2="1" y1="0" y2="0"><stop offset=".33" stop-color="#2b4c9b"/><stop offset=".33" stop-color="#fbf7f2"/><stop offset=".67" stop-color="#fbf7f2"/><stop offset=".67" stop-color="#d64545"/></linearGradient></defs>';
 function mascotSVG(mood, size, sache){
   const s = size || 56;
   const m = mood || "calm";
-  if(sache === undefined){ try{ sache = (NC.S.zsuzsi || {}).traegt || ""; }catch(e){ sache = ""; } }
-  const extra = SACHE_SVG[sache] || "";
+  /* sache: eine Sache, mehrere ("beret+brille"), "ohne" oder nicht angegeben (= was sie gerade traegt) */
+  let liste;
+  if(sache === undefined){ try{ liste = NC.futter.outfit(); }catch(e){ liste = []; } }
+  else liste = Array.isArray(sache) ? sache : String(sache || "").split("+");
+  const reihe = ["hals","augen","kopf","ohr"];
+  const extra = liste.filter(id=>SACHE_SVG[id])
+    .sort((a, b)=>{ const p = id=>{ const x = NC.sacheById && NC.sacheById(id); return x ? reihe.indexOf(x.platz) : 9; }; return p(a) - p(b); })
+    .map(id=>SACHE_SVG[id]).join("");
   const eyes = (m === "happy" || m === "party")
     ? '<path d="M20.4 31.6q3.6-4.2 7.2 0" stroke="'+DARK+'" stroke-width="2.5" fill="none" stroke-linecap="round"/>'
       + '<path d="M36.4 31.6q3.6-4.2 7.2 0" stroke="'+DARK+'" stroke-width="2.5" fill="none" stroke-linecap="round"/>'
