@@ -148,11 +148,13 @@ function fuetternSheet(){
         + " · " + futter.gesamt() + " Leckerli insgesamt</span>";
       if(g && g.gerettet) html += "<div class='neu-sache'>🔥 Reihe gerettet: wieder <strong>" + g.gerettet + " Tage</strong> am Stück!</div>";
       else if(g && g.art === "nach" && futter.nachholbar().length) html += "<div class='neu-sache'>⏳ Noch ein Tag zum Nachholen – " + futter.halbziel() + " Minuten mehr.</div>";
-      if(g && g.neueSache) html += "<div class='neu-sache'>🎁 Neu freigeschaltet: <strong>" + esc(g.neueSache.name) + "</strong> <span class='muted'>(" + esc(g.neueSache.fr) + ")</span>! Zsuzsi trägt sie gleich.</div>";
+      if(g && g.neueSache) html += "<div class='neu-sache'>🎁 Neu freigeschaltet: <strong>" + esc(g.neueSache.name) + "</strong> <span class='muted'>(" + esc(g.neueSache.fr) + ")</span>! "
+        + (NC.SALON.indexOf(g.neueSache.platz) >= 0 ? "Probier es in der Garderobe aus." : "Zsuzsi trägt es gleich.") + "</div>";
       text.innerHTML = html;
       knopf.innerHTML = "";
       const noch = futter.naechstes();
       if(noch) knopf.appendChild(btn(noch.e + "  Noch ein Extra geben", { cls:"btn primary block", onclick:()=>fuetternSheet() }));
+      if(g && g.neueSache) knopf.appendChild(btn("👗 Zur Garderobe", { cls:"btn block", onclick:()=>{ auffrischen(); window.GARDEROBE.garderobeSheet(); } }));
       knopf.appendChild(btn(noch ? "Später" : "Gern geschehen", { cls:"btn block" + (noch ? " ghost" : " primary"), onclick:()=>{ closeSheet(); auffrischen(); } }));
       auffrischen();
     }, 650);
@@ -167,7 +169,10 @@ function eckeSheet(){
     inhalt.innerHTML = "";
     const laune = futter.laune();
     const kopf = el("div", { class:"center" });
-    kopf.appendChild(bild(laune.mood, 120, "gross"));
+    const figur = el("div", { class:"napf-bild gross ecke-figur", role:"button", tabindex:"0", "aria-label":"Zur Garderobe",
+      onclick:()=>window.GARDEROBE.garderobeSheet() });
+    figur.innerHTML = window.ZART.ganz(laune.mood, 170, undefined, { ort: futter.aufPlatz("kulisse") });
+    kopf.appendChild(figur);
     const p = el("p", { class:"small", style:"margin-top:6px" }); p.innerHTML = spruch();
     kopf.appendChild(p);
     const nx = futter.naechstes();
@@ -214,42 +219,8 @@ function eckeSheet(){
     heute.appendChild(el("p", { class:"tiny muted", text:"Höchstens drei Extras am Tag – Zsuzsi soll ja nicht kugelrund werden." }));
     inhalt.appendChild(heute);
 
-    /* Sachen: je Platz eine, kombinierbar */
-    const sachen = el("div", { class:"stack", style:"gap:8px" });
-    const frei = futter.sachenFrei().map(x=>x.id);
-    const an = futter.outfit();
-    sachen.appendChild(el("div", { class:"row", style:"align-items:baseline" }, [
-      el("h4", { text:"Zsuzsis Sachen" }), el("div", { class:"spacer" }),
-      el("span", { class:"tiny muted", text: frei.length + " von " + NC.SACHEN.length + " freigeschaltet" }) ]));
-    sachen.appendChild(el("p", { class:"tiny muted", text:"Antippen zum An- und Ausziehen. Kopf, Ohr, Augen und Hals lassen sich kombinieren." }));
-    const gesehen = gesehenLesen();
-    const gitter = el("div", { class:"sachen" });
-    const ohne = el("button", { type:"button", class:"sache", "aria-pressed": an.length ? "false" : "true",
-      onclick:()=>{ futter.ausziehen(); NC.saveNow(); zeichnen(); auffrischen(); } });
-    const ohneBild = el("div"); ohneBild.innerHTML = mascotSVG("happy", 52, "ohne");
-    ohne.appendChild(ohneBild);
-    ohne.appendChild(el("b", { text:"Ohne alles" }));
-    ohne.appendChild(el("span", { text: an.length ? "alles ausziehen" : "so ist sie gerade" }));
-    gitter.appendChild(ohne);
-    const PLATZ = { kopf:"Kopf", ohr:"Ohr", augen:"Augen", hals:"Hals" };
-    NC.SACHEN.forEach(x=>{
-      const offen = frei.indexOf(x.id) >= 0;
-      const traegt = an.indexOf(x.id) >= 0;
-      const neu = offen && gesehen.indexOf(x.id) < 0;
-      const b = el("button", { type:"button", class:"sache" + (offen ? "" : " zu"), "aria-pressed": traegt ? "true" : "false",
-        disabled: offen ? null : true, onclick:()=>{ futter.anziehen(x.id); NC.saveNow(); zeichnen(); auffrischen(); } });
-      const bildBox = el("div"); bildBox.innerHTML = mascotSVG("happy", 52, x.id);
-      if(!offen) bildBox.style.filter = "grayscale(1) opacity(.45)";
-      b.appendChild(bildBox);
-      if(neu) b.appendChild(el("i", { class:"sache-neu", text:"neu" }));
-      b.appendChild(el("b", { text: x.name }));
-      b.appendChild(el("em", { text: offen ? x.fr : PLATZ[x.platz] }));
-      b.appendChild(el("span", { text: offen ? (traegt ? "trägt sie gerade" : PLATZ[x.platz] + " · antippen") : "ab " + x.ab + " Leckerli (noch " + (x.ab - futter.gesamt()) + ")" }));
-      gitter.appendChild(b);
-    });
-    gesehenMerken(frei);
-    sachen.appendChild(gitter);
-    inhalt.appendChild(sachen);
+    /* Garderobe */
+    inhalt.appendChild(window.GARDEROBE.teaser());
 
     /* Erklaerung */
     const wie = el("details", { class:"small" });
@@ -260,7 +231,7 @@ function eckeSheet(){
       "Mal einen oder zwei Tage verpasst? Am Tag danach (oder dem Tag darauf) kannst du sie nachholen: erst dein Tagesziel, dann je verpasstem Tag " + futter.halbziel() + " Minuten mehr. So bleibt deine Reihe ganz.",
       "Mehr gemacht? Extra-Leckerli gibt es fürs doppelte und dreifache Tagesziel, für die komplette Einheit und für jede volle Woche am Stück.",
       "Am 3. und am 7. Tag am Stück wandert ein Leckerli in die Vorratsdose 🥫, danach jede volle Woche eins (höchstens " + NC.DOSE_MAX + "). Schaffst du mal einen Tag nicht, bedient sich Zsuzsi daraus – ganz von allein.",
-      "Mit allen Leckerli zusammen schaltest du Sachen für Zsuzsi frei – " + NC.SACHEN.length + " Stück, von der Schleife bis zum Doktorhut. Jede hat ihren französischen Namen dabei." ]
+      "Mit allen Leckerli zusammen schaltest du Sachen für Zsuzsi frei – Frisuren, Fellfarben, Kleider, Schuhe, Begleiter und Orte. Ein paar gibt es nur für besondere Lernerfolge. Jede Sache hat ihren französischen Namen dabei." ]
       .forEach(t=>ul.appendChild(el("li", { text:t })));
     wie.appendChild(ul);
     inhalt.appendChild(wie);
@@ -278,17 +249,7 @@ function eckeSheet(){
   sheet("Zsuzsis Ecke", [ inhalt ], { noFocus:true });
 }
 
-/* welche Sachen Klara in der Ecke schon gesehen hat (nur auf diesem Geraet, fuer das "neu"-Schild) */
-const GKEY = "zsuzsi.sachenGesehen";
-function gesehenLesen(){
-  try{ const g = JSON.parse(localStorage.getItem(GKEY) || "null"); if(Array.isArray(g)) return g; }catch(e){}
-  /* beim ersten Mal: was es vorher schon gab, gilt als gesehen */
-  return ["schleife","beret","tuch","brille","kranz","krone"];
-}
-function gesehenMerken(ids){
-  try{ const g = gesehenLesen(); ids.forEach(id=>{ if(g.indexOf(id) < 0) g.push(id); }); localStorage.setItem(GKEY, JSON.stringify(g)); }catch(e){}
-}
-function neueSachen(){ const g = gesehenLesen(); return futter.sachenFrei().filter(x=>g.indexOf(x.id) < 0).length; }
+function neueSachen(){ try{ return window.GARDEROBE.neuZahl(); }catch(e){ return 0; } }
 
 /* Startseite, Kopfzeile und offene Karten nachziehen */
 function auffrischen(){
@@ -352,5 +313,5 @@ function kopfPille(pill){
   pill.title = nx ? "Zsuzsi wartet auf ein Leckerli" : "Zsuzsi " + futter.laune().text + " · " + r + " " + NC.plural(r, "Tag", "Tage") + " in Folge gefüttert";
 }
 
-window.FUTTER = { napfKarte, fuetternSheet, eckeSheet, meldung, kopfPille, spruch, doseHinweis, regelnHinweis, neueSachen };
+window.FUTTER = { napfKarte, fuetternSheet, eckeSheet, meldung, kopfPille, spruch, doseHinweis, regelnHinweis, neueSachen, auffrischen };
 })();

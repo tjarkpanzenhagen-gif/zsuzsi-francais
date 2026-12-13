@@ -40,83 +40,11 @@ function icon(name, size){
 }
 function iconEl(name, size){ const d=el("span"); d.innerHTML = icon(name,size); return d.firstChild; }
 
-/* ---------- Maskottchen: Zsuzsi, Cavalier King Charles Spaniel ---------- */
-const FUR="#c97b45", FUR_D="#ad6531", WHITE="#fbf7f2", WHITE_S="#e9dfd3", DARK="#43302a", TONGUE="#df8b8b";
-/* Zsuzsis Sachen (mit Leckerli freigeschaltet) */
-const SACHE_SVG = {
-  schleife: '<g><path d="M44.5 15.5l-6.2-4.6v9.2zM44.5 15.5l6.2-4.6v9.2z" fill="#d64545" stroke="#a83232" stroke-width=".8" stroke-linejoin="round"/><circle cx="44.5" cy="15.5" r="2.2" fill="#b83a3a"/></g>',
-  beret: '<g><rect x="29.4" y="6.6" width="2.4" height="3.6" rx="1" fill="#232c45"/><ellipse cx="30.5" cy="14.2" rx="15.2" ry="5.6" transform="rotate(-9 30.5 14.2)" fill="#2b3550"/><path d="M17 16.8q13.6 3.4 27.6-1.6" stroke="#1c2338" stroke-width="1.4" fill="none" stroke-linecap="round"/></g>',
-  tuch: '<g><path d="M19.5 46.2h25L32 58.6z" fill="url(#zsTri)" stroke="#d7d0c6" stroke-width=".6" stroke-linejoin="round"/></g>',
-  brille: '<g><rect x="17.2" y="27.6" width="13.4" height="8.6" rx="3.6" fill="#1d1d24"/><rect x="33.4" y="27.6" width="13.4" height="8.6" rx="3.6" fill="#1d1d24"/><path d="M30.6 30.6q1.4-1 2.8 0" stroke="#1d1d24" stroke-width="1.5" fill="none"/><path d="M19.6 29.6l3.2 0M35.8 29.6l3.2 0" stroke="#fff" stroke-width="1" opacity=".55" stroke-linecap="round"/></g>',
-  kranz: '<g><path d="M18 21q14-10 28 0" stroke="#5f9b5a" stroke-width="1.6" fill="none"/>'
-    + [[19,20.4,"#f29bb8"],[24.2,16.6,"#f6d365"],[32,15,"#f29bb8"],[39.8,16.6,"#f6d365"],[45,20.4,"#f29bb8"]]
-      .map(c=>'<circle cx="'+c[0]+'" cy="'+c[1]+'" r="2.7" fill="'+c[2]+'"/><circle cx="'+c[0]+'" cy="'+c[1]+'" r=".9" fill="#fff" opacity=".8"/>').join("") + '</g>',
-  krone: '<g><path d="M23.4 16.4L25 7l4.6 5.2L32 4.8l2.4 7.4L39 7l1.6 9.4z" fill="#e8b931" stroke="#b8860b" stroke-width=".9" stroke-linejoin="round"/><circle cx="32" cy="12.8" r="1.4" fill="#d64545"/><circle cx="27" cy="13.8" r="1" fill="#3f7fd6"/><circle cx="37" cy="13.8" r="1" fill="#3f7fd6"/></g>',
-  halsband: '<g><path d="M19.2 45.2q12.8 6.2 25.6 0" stroke="#3f6fc4" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M19.2 45.2q12.8 6.2 25.6 0" stroke="#fff" stroke-width=".7" stroke-dasharray="1.4 2.6" fill="none" opacity=".7"/><circle cx="32" cy="51.4" r="2.8" fill="#e8b931" stroke="#b8860b" stroke-width=".8"/><path d="M30.4 51.8h3.2" stroke="#8a6a14" stroke-width=".8" stroke-linecap="round"/><circle cx="31.1" cy="50.4" r=".6" fill="#fff" opacity=".7"/></g>',
-  bluemchen: '<g>' + [0,60,120,180,240,300].map(a=>'<ellipse cx="19.4" cy="15.2" rx="1.5" ry="3" fill="#fff" stroke="#e4ddd2" stroke-width=".4" transform="rotate('+a+' 19.4 18.2)"/>').join("") + '<circle cx="19.4" cy="18.2" r="1.9" fill="#f2c230"/></g>',
-  echarpe: '<g><path d="M18 44.4q14 7.4 28 0" stroke="#c8423f" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M18 44.4q14 7.4 28 0" stroke="#fbf7f2" stroke-width="5" stroke-dasharray="1.8 3" fill="none"/><path d="M38.4 47.6l5.4-.8 1.6 11.4-5.4.8z" fill="#c8423f"/><path d="M39 51.4l5.4-.8M39.6 55.4l5.4-.8" stroke="#fbf7f2" stroke-width="1.6"/><path d="M40.6 59.2l.5 2M42.4 59l.5 2M44.2 58.7l.5 2" stroke="#c8423f" stroke-width=".9" stroke-linecap="round"/></g>',
-  lesebrille: '<g fill="#fff" fill-opacity=".14" stroke="#7a4f2a" stroke-width="1.5"><circle cx="24" cy="31.8" r="5.7"/><circle cx="40" cy="31.8" r="5.7"/></g><path d="M29.7 31.2q2.3-1.8 4.6 0M18.3 31l-2.4-1.2M45.7 31l2.4-1.2" stroke="#7a4f2a" stroke-width="1.4" fill="none" stroke-linecap="round"/>',
-  marin: '<g><path d="M21 13.6h22v3.8q-11 2.6-22 0z" fill="#22305a"/><ellipse cx="32" cy="12.6" rx="14.4" ry="4.2" fill="#fbfbfb" stroke="#d6d2cc" stroke-width=".7"/><path d="M21.4 16.4q10.6 2.2 21.2 0" stroke="#e8b931" stroke-width=".6" fill="none"/><circle cx="32" cy="8.8" r="2.8" fill="#d64545"/><circle cx="31.1" cy="8" r=".8" fill="#fff" opacity=".45"/></g>',
-  toque: '<g fill="#fdfdfd" stroke="#d9d5cf" stroke-width=".8"><circle cx="24.6" cy="9.4" r="5"/><circle cx="39.4" cy="9.4" r="5"/><circle cx="32" cy="6.6" r="6"/><path d="M22.4 10.4h19.2v6.4q-9.6 2-19.2 0z" stroke="none"/><path d="M22.2 12.6h19.6v4.6q-9.8 2-19.6 0z"/></g>',
-  diplom: '<g><path d="M23 12.6v3.6q9 3.4 18 0v-3.6z" fill="#1f1f27"/><path d="M32 5l16.4 5.4L32 15.8 15.6 10.4z" fill="#2a2a33" stroke="#15151b" stroke-width=".6" stroke-linejoin="round"/><circle cx="32" cy="10.4" r=".9" fill="#e8b931"/><path d="M32 10.4l12.2 2.4v6.6" stroke="#e8b931" stroke-width="1" fill="none" stroke-linecap="round"/><path d="M43.2 19l1-0.2 1 0.2.4 3.4h-2.8z" fill="#e8b931"/></g>'
-};
-const SACHE_DEFS = '<defs><linearGradient id="zsTri" x1="0" x2="1" y1="0" y2="0"><stop offset=".33" stop-color="#2b4c9b"/><stop offset=".33" stop-color="#fbf7f2"/><stop offset=".67" stop-color="#fbf7f2"/><stop offset=".67" stop-color="#d64545"/></linearGradient></defs>';
-function mascotSVG(mood, size, sache){
-  const s = size || 56;
-  const m = mood || "calm";
-  /* sache: eine Sache, mehrere ("beret+brille"), "ohne" oder nicht angegeben (= was sie gerade traegt) */
-  let liste;
-  if(sache === undefined){ try{ liste = NC.futter.outfit(); }catch(e){ liste = []; } }
-  else liste = Array.isArray(sache) ? sache : String(sache || "").split("+");
-  const reihe = ["hals","augen","kopf","ohr"];
-  const extra = liste.filter(id=>SACHE_SVG[id])
-    .sort((a, b)=>{ const p = id=>{ const x = NC.sacheById && NC.sacheById(id); return x ? reihe.indexOf(x.platz) : 9; }; return p(a) - p(b); })
-    .map(id=>SACHE_SVG[id]).join("");
-  const eyes = (m === "happy" || m === "party")
-    ? '<path d="M20.4 31.6q3.6-4.2 7.2 0" stroke="'+DARK+'" stroke-width="2.5" fill="none" stroke-linecap="round"/>'
-      + '<path d="M36.4 31.6q3.6-4.2 7.2 0" stroke="'+DARK+'" stroke-width="2.5" fill="none" stroke-linecap="round"/>'
-    : (m === "sad")
-    ? '<circle cx="24" cy="32.6" r="3.5" fill="'+DARK+'"/><circle cx="40" cy="32.6" r="3.5" fill="'+DARK+'"/>'
-      + '<circle cx="25.2" cy="31.4" r="1.15" fill="#fff"/><circle cx="41.2" cy="31.4" r="1.15" fill="#fff"/>'
-      + '<path d="M19.6 26.6q3.2-2.4 6 -.4M44.4 26.6q-3.2-2.4-6-.4" stroke="'+DARK+'" stroke-width="1.5" fill="none" stroke-linecap="round" opacity=".75"/>'
-    : '<circle cx="24" cy="31.8" r="3.7" fill="'+DARK+'"/><circle cx="40" cy="31.8" r="3.7" fill="'+DARK+'"/>'
-      + '<circle cx="25.3" cy="30.5" r="1.25" fill="#fff"/><circle cx="41.3" cy="30.5" r="1.25" fill="#fff"/>'
-      + (m === "think" ? '<path d="M19.4 25.4q3.4-2.6 6.2-.6" stroke="'+DARK+'" stroke-width="1.5" fill="none" stroke-linecap="round" opacity=".8"/>' : "");
-  const mouth = (m === "sad")
-    ? '<path d="M32 40.8v2M27.4 44.4q4.6-2.8 9.2 0" stroke="'+DARK+'" stroke-width="1.35" fill="none" stroke-linecap="round"/>'
-    : '<path d="M32 40.6v2.1" stroke="'+DARK+'" stroke-width="1.35" stroke-linecap="round"/>'
-      + '<path d="M32 42.7q-2.6 2.2-5.2.2M32 42.7q2.6 2.2 5.2.2" stroke="'+DARK+'" stroke-width="1.35" fill="none" stroke-linecap="round"/>';
-  const tongue = (m === "happy" || m === "party")
-    ? '<path d="M30.2 44.4h3.6q0 2.6-1.8 2.6t-1.8-2.6z" fill="'+TONGUE+'"/>' : "";
-  const sparks = (m === "party")
-    ? '<g stroke="#b5801f" stroke-width="2" stroke-linecap="round" opacity=".9">'
-      + '<path d="M7 13l2.6 3.4M57 13l-2.6 3.4M5 26h3.4M55.6 26H59"/></g>' : "";
-  return '<svg viewBox="0 0 64 64" width="'+s+'" height="'+s+'" role="img" aria-label="Zsuzsi">'
-    + sparks
-    /* Ohren hinter dem Kopf */
-    + '<path d="M21 19c-10 2-16 13-13 24 2 8 10 11 14 5 3-5-2-9-3-15-1-6 2-11 2-14z" fill="'+FUR+'"/>'
-    + '<path d="M43 19c10 2 16 13 13 24-2 8-10 11-14 5-3-5 2-9 3-15 1-6-2-11-2-14z" fill="'+FUR+'"/>'
-    + '<path d="M13.6 31c-1.6 5-1.4 10 .4 14M50.4 31c1.6 5 1.4 10-.4 14" stroke="'+FUR_D+'" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".55"/>'
-    /* Kopf */
-    + '<ellipse cx="32" cy="31.4" rx="17.4" ry="16.2" fill="'+FUR+'"/>'
-    /* Blesse */
-    + '<path d="M32 13.6c-2.7 0-4.1 2.3-4.5 5.5-.5 3.9-1.1 6.8-1.1 9 0 3.5 2.5 6.2 5.6 6.2s5.6-2.7 5.6-6.2c0-2.2-.6-5.1-1.1-9-.4-3.2-1.8-5.5-4.5-5.5z" fill="'+WHITE+'"/>'
-    /* Blenheim-Fleck */
-    + '<ellipse cx="32" cy="14.2" rx="3.4" ry="2.4" fill="'+FUR_D+'"/>'
-    /* Schnauze */
-    + '<ellipse cx="32" cy="39.4" rx="11.6" ry="8.4" fill="'+WHITE+'"/>'
-    + '<path d="M22.4 43.6q9.6 5.4 19.2 0" stroke="'+WHITE_S+'" stroke-width="1.2" fill="none" opacity=".8"/>'
-    + eyes
-    /* Nase */
-    + '<path d="M32 34.4c-1.7 0-3 1.2-3 2.5 0 1.7 2 3 3 3.8 1-.8 3-2.1 3-3.8 0-1.3-1.3-2.5-3-2.5z" fill="'+DARK+'"/>'
-    + '<ellipse cx="30.8" cy="36.2" rx="0.7" ry="0.5" fill="#fff" opacity=".45"/>'
-    + mouth + tongue
-    /* Wangen */
-    + '<circle cx="20.6" cy="38.6" r="2.9" fill="#e59b8e" opacity=".42"/>'
-    + '<circle cx="43.4" cy="38.6" r="2.9" fill="#e59b8e" opacity=".42"/>'
-    + (extra ? SACHE_DEFS + extra : "")
-    + '</svg>';
-}
+/* ---------- Maskottchen: Zsuzsi, Cavalier King Charles Spaniel ----------
+   Gezeichnet wird in js/zsuzsi-art.js (Kopf, ganze Figur, Salon, Sachen, Orte). */
+const SACHE_SVG = window.ZART.KOPF_SACHEN;
+/* sache: eine Sache, mehrere ("beret+brille"), eine Liste, "ohne" oder nicht angegeben (= was sie gerade traegt) */
+function mascotSVG(mood, size, sache){ return window.ZART.kopf(mood, size, sache === "ohne" ? [] : sache); }
 function mascot(text, mood, size){
   const w = el("div", { class:"mascot" });
   const m = el("div"); m.innerHTML = mascotSVG(mood, size);

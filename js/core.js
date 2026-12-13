@@ -388,30 +388,151 @@ const EXTRAS = [
   { id:"jubilaeum", e:"🦴", name:"Riesenknochen",  grund:"eine ganze Woche am Stück gefüttert",
     ok:()=>futter.heuteGefuettert() && futter.reihe() > 0 && futter.reihe() % 7 === 0 }
 ];
-/* Zsuzsis Sachen: werden mit der Gesamtzahl der Leckerli freigeschaltet.
-   Je Platz (Kopf, Ohr, Augen, Hals) trägt sie eine Sache, die Plätze lassen sich kombinieren. */
+/* Zsuzsis Sachen: die meisten mit der Gesamtzahl der Leckerli (ab), manche mit echten Lernerfolgen (bed).
+   Je Platz trägt sie eine Sache; die Plätze lassen sich frei kombinieren.
+   un/ein: mit unbestimmtem Artikel für den Satz „Zsuzsi porte …“ / „Zsuzsi trägt …“ (Akkusativ). */
+const S_ = (id, name, fr, platz, frei, un, ein, mehr)=>Object.assign({ id, name, fr, platz, un, ein },
+  typeof frei === "number" ? { ab:frei } : { bed:frei }, mehr || {});
 const SACHEN = [
-  { id:"schleife",   name:"Rote Schleife",          fr:"le nœud",                 platz:"ohr",   ab:3 },
-  { id:"halsband",   name:"Halsband mit Glöckchen", fr:"le collier à grelot",     platz:"hals",  ab:6 },
-  { id:"beret",      name:"Baskenmütze",            fr:"le béret",                platz:"kopf",  ab:10 },
-  { id:"bluemchen",  name:"Gänseblümchen",          fr:"la pâquerette",           platz:"ohr",   ab:16 },
-  { id:"tuch",       name:"Bleu-blanc-rouge-Tuch",  fr:"le foulard",              platz:"hals",  ab:25 },
-  { id:"echarpe",    name:"Ringelschal",            fr:"l'écharpe",               platz:"hals",  ab:35 },
-  { id:"brille",     name:"Sonnenbrille",           fr:"les lunettes de soleil",  platz:"augen", ab:45 },
-  { id:"lesebrille", name:"Lesebrille",             fr:"les lunettes de lecture", platz:"augen", ab:55 },
-  { id:"kranz",      name:"Blumenkranz",            fr:"la couronne de fleurs",   platz:"kopf",  ab:70 },
-  { id:"marin",      name:"Matrosenmütze",          fr:"le bonnet de marin",      platz:"kopf",  ab:85 },
-  { id:"krone",      name:"Krönchen",               fr:"la couronne",             platz:"kopf",  ab:100 },
-  { id:"toque",      name:"Kochmütze",              fr:"la toque de chef",        platz:"kopf",  ab:125 },
-  { id:"diplom",     name:"Doktorhut",              fr:"le chapeau de diplômé",   platz:"kopf",  ab:160 }
+  /* Salon: Fell, Frisur, Strähnchen */
+  S_("blenheim",  "Blenheim",          "roux et blanc",          "fell",   0,  "", "", { standard:true, adj:"roux et blanc", adjDe:"rotweiß" }),
+  S_("ruby",      "Ruby",              "rubis",                  "fell",   20, "", "", { adj:"tout roux", adjDe:"ganz kastanienrot" }),
+  S_("tricolore", "Tricolour",         "tricolore",              "fell",   48, "", "", { adj:"tricolore", adjDe:"dreifarbig" }),
+  S_("noirfeu",   "Black & Tan",       "noir et feu",            "fell",   88, "", "", { adj:"noir et feu", adjDe:"schwarz mit hellbraunen Abzeichen" }),
+  S_("natur",     "Natürlich",         "au naturel",             "frisur", 0,  "", "", { standard:true }),
+  S_("locken",    "Löckchen",          "les boucles",            "frisur", 8,  "des boucles", "Löckchen"),
+  S_("zoepfe",    "Zöpfchen",          "les tresses",            "frisur", 21, "des tresses", "Zöpfchen"),
+  S_("dutt",      "Dutt",              "le chignon",             "frisur", 30, "un chignon", "einen Dutt"),
+  S_("sommer",    "Sommerschnitt",     "la coupe d'été",         "frisur", 40, "une coupe d'été", "einen Sommerschnitt"),
+  S_("pompons",   "Pudel-Pompons",     "les pompons",            "frisur", 64, "des pompons", "Pudel-Pompons"),
+  S_("foehn",     "Föhnwelle",         "le brushing",            "frisur", 80, "un brushing", "eine Föhnwelle"),
+  S_("irokese",   "Irokese",           "la crête",               "frisur", 118,"une crête", "einen Irokesenschnitt"),
+  S_("rosa",      "Rosa Spitzen",      "les pointes roses",      "farbe",  15, "des pointes roses", "rosa Spitzen"),
+  S_("blau",      "Blaue Spitzen",     "les pointes bleues",     "farbe",  34, "des pointes bleues", "blaue Spitzen"),
+  S_("mint",      "Minz-Spitzen",      "les pointes vert menthe","farbe",  52, "des pointes vert menthe", "mintgrüne Spitzen"),
+  S_("lila",      "Lavendel-Spitzen",  "les pointes lavande",    "farbe",  74, "des pointes lavande", "lavendelfarbene Spitzen"),
+  S_("gold",      "Goldspitzen",       "les pointes dorées",     "farbe",  108,"des pointes dorées", "goldene Spitzen"),
+  S_("regenbogen","Regenbogen-Spitzen","les pointes arc-en-ciel","farbe",  { k:"rekord", n:30 }, "des pointes arc-en-ciel", "Regenbogen-Spitzen"),
+  /* Kopf */
+  S_("beret",     "Baskenmütze",       "le béret",               "kopf",   10, "un béret", "eine Baskenmütze"),
+  S_("katzenohren","Katzenohren-Haarreif","le serre-tête",       "kopf",   27, "un serre-tête à oreilles de chat", "einen Haarreif mit Katzenohren"),
+  S_("sonnenhut", "Strohhut",          "le chapeau de paille",   "kopf",   58, "un chapeau de paille", "einen Strohhut"),
+  S_("kranz",     "Blumenkranz",       "la couronne de fleurs",  "kopf",   70, "une couronne de fleurs", "einen Blumenkranz"),
+  S_("marin",     "Matrosenmütze",     "le bonnet de marin",     "kopf",   85, "un bonnet de marin", "eine Matrosenmütze"),
+  S_("krone",     "Krönchen",          "la couronne",            "kopf",   100,"une couronne", "ein Krönchen"),
+  S_("toque",     "Kochmütze",         "la toque de chef",       "kopf",   125,"une toque de chef", "eine Kochmütze"),
+  S_("diplom",    "Doktorhut",         "le chapeau de diplômé",  "kopf",   160,"un chapeau de diplômé", "einen Doktorhut"),
+  S_("noel",      "Weihnachtsmütze",   "le bonnet de Noël",      "kopf",   { k:"dezember", n:1 }, "un bonnet de Noël", "eine Weihnachtsmütze"),
+  /* Ohr */
+  S_("schleife",  "Rote Schleife",     "le nœud",                "ohr",    3,  "un nœud rouge", "eine rote Schleife"),
+  S_("barrette",  "Sternspange",       "la barrette",            "ohr",    13, "une barrette étoile", "eine Sternspange"),
+  S_("bluemchen", "Gänseblümchen",     "la pâquerette",          "ohr",    16, "une pâquerette", "ein Gänseblümchen"),
+  /* Augen */
+  S_("brille",    "Sonnenbrille",      "les lunettes de soleil", "augen",  45, "des lunettes de soleil", "eine Sonnenbrille"),
+  S_("lesebrille","Lesebrille",        "les lunettes de lecture","augen",  55, "des lunettes de lecture", "eine Lesebrille"),
+  S_("herzbrille","Herzchenbrille",    "les lunettes cœur",      "augen",  78, "des lunettes en forme de cœur", "eine Herzchenbrille"),
+  /* Hals */
+  S_("halsband",  "Halsband mit Glöckchen","le collier à grelot","hals",   6,  "un collier à grelot", "ein Halsband mit Glöckchen"),
+  S_("tuch",      "Bleu-blanc-rouge-Tuch","le foulard",          "hals",   25, "un foulard bleu-blanc-rouge", "ein Bleu-blanc-rouge-Tuch"),
+  S_("echarpe",   "Ringelschal",       "l'écharpe",              "hals",   35, "une écharpe rayée", "einen Ringelschal"),
+  S_("fliege",    "Fliege",            "le nœud papillon",       "hals",   50, "un nœud papillon", "eine Fliege"),
+  S_("perlen",    "Perlenkette",       "le collier de perles",   "hals",   104,"un collier de perles", "eine Perlenkette"),
+  /* Kleidung */
+  S_("mariniere", "Ringelshirt",       "la marinière",           "koerper",12, "une marinière", "ein Ringelshirt"),
+  S_("pulli",     "Strickpulli",       "le pull en laine",       "koerper",28, "un pull en laine", "einen Strickpulli"),
+  S_("regenmantel","Regenmantel",      "l'imperméable",          "koerper",38, "un imperméable", "einen Regenmantel"),
+  S_("latzhose",  "Latzhose",          "la salopette",           "koerper",46, "une salopette", "eine Latzhose"),
+  S_("tutu",      "Tutu",              "le tutu",                "koerper",60, "un tutu", "ein Tutu"),
+  S_("cape",      "Heldinnen-Umhang",  "la cape",                "koerper",76, "une cape de super-héroïne", "einen Heldinnen-Umhang"),
+  S_("trench",    "Trenchcoat",        "le trench",              "koerper",96, "un trench", "einen Trenchcoat"),
+  S_("schuerze",  "Kochschürze",       "le tablier",             "koerper",115,"un tablier", "eine Kochschürze"),
+  S_("ballkleid", "Ballkleid",         "la robe de bal",         "koerper",140,"une robe de bal", "ein Ballkleid"),
+  S_("noelpulli", "Weihnachtspulli",   "le pull de Noël",        "koerper",{ k:"dezember", n:5 }, "un pull de Noël", "einen Weihnachtspulli"),
+  S_("toga",      "Absolventinnen-Talar","la toge",              "koerper",{ k:"woerter", n:250 }, "une toge de diplômée", "einen Absolventinnen-Talar"),
+  /* Pfoten */
+  S_("socken",    "Ringelsöckchen",    "les chaussettes",        "pfoten", 18, "des chaussettes rayées", "Ringelsöckchen"),
+  S_("krallen",   "Nagellack",         "le vernis à ongles",     "pfoten", 24, "du vernis à ongles", "Nagellack"),
+  S_("gummistiefel","Gummistiefel",    "les bottes de pluie",    "pfoten", 42, "des bottes de pluie", "Gummistiefel"),
+  S_("turnschuhe","Turnschuhe",        "les baskets",            "pfoten", 68, "des baskets", "Turnschuhe"),
+  S_("ballerinas","Ballerinas",        "les ballerines",         "pfoten", 92, "des ballerines", "Ballerinas"),
+  /* Dabei */
+  S_("ball",      "Tennisball",        "la balle de tennis",     "ding",   4,  "une balle de tennis", "einen Tennisball"),
+  S_("baguette",  "Baguette",          "la baguette",            "ding",   11, "une baguette", "ein Baguette"),
+  S_("teddy",     "Kuscheltier",       "la peluche",             "ding",   26, "une peluche", "ein Kuscheltier"),
+  S_("blumen",    "Blumenstrauß",      "le bouquet de fleurs",   "ding",   33, "un bouquet de fleurs", "einen Blumenstrauß"),
+  S_("schirm",    "Regenschirm",       "le parapluie",           "ding",   44, "un parapluie", "einen Regenschirm"),
+  S_("croissant", "Croissant",         "le croissant",           "ding",   54, "un croissant", "ein Croissant"),
+  S_("kissen",    "Croissant-Kissen",  "le coussin croissant",   "ding",   66, "un coussin en forme de croissant", "ein Croissant-Kissen"),
+  S_("tasche",    "Handtäschchen",     "le sac à main",          "ding",   86, "un petit sac à main", "ein Handtäschchen"),
+  S_("ballon",    "Luftballon",        "le ballon",              "ding",   98, "un ballon", "einen Luftballon"),
+  S_("buecher",   "Bücherstapel",      "la pile de livres",      "ding",   { k:"lesen", n:3 }, "une pile de livres", "einen Bücherstapel"),
+  S_("pokal",     "Pokal",             "la coupe",               "ding",   { k:"rekord", n:14 }, "une coupe", "einen Pokal"),
+  /* Orte */
+  S_("zuhause",   "Zuhause",           "la maison",              "kulisse",0,  "", "", { standard:true, wo:"à la maison", woDe:"zu Hause" }),
+  S_("park",      "Jardin du Luxembourg","le jardin",            "kulisse",9,  "", "", { wo:"au jardin du Luxembourg", woDe:"im Jardin du Luxembourg" }),
+  S_("eiffel",    "Eiffelturm",        "la tour Eiffel",         "kulisse",23, "", "", { wo:"devant la tour Eiffel", woDe:"vor dem Eiffelturm" }),
+  S_("strand",    "Côte d'Azur",       "la plage",               "kulisse",41, "", "", { wo:"à la plage, sur la Côte d'Azur", woDe:"am Strand an der Côte d'Azur" }),
+  S_("lavendel",  "Lavendelfeld",      "le champ de lavande",    "kulisse",62, "", "", { wo:"dans un champ de lavande en Provence", woDe:"in einem Lavendelfeld in der Provence" }),
+  S_("montmartre","Café in Montmartre","le café",                "kulisse",84, "", "", { wo:"dans un café à Montmartre", woDe:"in einem Café in Montmartre" }),
+  S_("kueste",    "Bretagne",          "la côte bretonne",       "kulisse",110,"", "", { wo:"sur la côte bretonne", woDe:"an der bretonischen Küste" }),
+  S_("nacht",     "Paris bei Nacht",   "Paris la nuit",          "kulisse",150,"", "", { wo:"à Paris, la nuit", woDe:"nachts in Paris" }),
+  S_("schnee",    "Winter in den Alpen","la montagne",           "kulisse",{ k:"winter", n:1 }, "", "", { wo:"à la montagne, dans la neige", woDe:"im Schnee in den Bergen" }),
+  S_("bibliothek","Bibliothek",        "la bibliothèque",        "kulisse",{ k:"lesen", n:6 }, "", "", { wo:"à la bibliothèque", woDe:"in der Bibliothek" }),
+  S_("hoersaal",  "Hörsaal",           "l'amphithéâtre",         "kulisse",{ k:"grammatik", n:8 }, "", "", { wo:"dans l'amphithéâtre de la fac", woDe:"im Hörsaal der Uni" })
 ];
-const PLAETZE = ["kopf","ohr","augen","hals"];
+const PLAETZE = ["fell","frisur","farbe","kopf","ohr","augen","hals","koerper","pfoten","ding","kulisse"];
+const SALON = ["fell","frisur","farbe","kulisse"];   /* bleiben beim "Ausziehen" */
 function sacheById(id){ return SACHEN.find(x=>x.id === id) || null; }
+/* Lernerfolge, mit denen manche Sachen frei werden */
+const BEDINGUNGEN = {
+  rekord:    { wert:()=>futter.beste(), text:(n)=>"bei " + n + " Tagen Rekord-Reihe" },
+  dezember:  { wert:()=>Object.keys(S.streak.days || {}).filter(k=>k.slice(5,7) === "12" && S.streak.days[k] > 0).length,
+               text:(n)=>n > 1 ? "nach " + n + " Lerntagen im Dezember" : "an einem Lerntag im Dezember" },
+  winter:    { wert:()=>Object.keys(S.streak.days || {}).filter(k=>["12","01","02"].indexOf(k.slice(5,7)) >= 0 && S.streak.days[k] > 0).length,
+               text:()=>"an einem Lerntag im Winter" },
+  woerter:   { wert:()=>srs.known(allVocabIds(), 7).length, text:(n)=>"wenn " + n + " Wörter sicher sitzen" },
+  lesen:     { wert:()=>Object.keys(S.texts || {}).filter(k=>(S.texts[k] || {}).done).length, text:(n)=>"nach " + n + " gelesenen Texten" },
+  grammatik: { wert:()=>{ try{ return window.DATA.grammar.filter(g=>((S.grammar[g.id] || {}).mastery || 0) >= .75).length; }catch(e){ return 0; } },
+               text:(n)=>"nach " + n + " sicheren Grammatik-Lektionen" }
+};
+function sacheFrei(x, gesamt){
+  if(!x) return false;
+  if(x.ab !== undefined) return (gesamt === undefined ? futter.gesamt() : gesamt) >= x.ab;
+  const b = BEDINGUNGEN[x.bed.k];
+  try{ return !!b && b.wert() >= x.bed.n; }catch(e){ return false; }
+}
+/* wie es noch fehlt, als kurzer Text */
+function sacheWeg(x){
+  if(!x || sacheFrei(x)) return "";
+  if(x.ab !== undefined) return "ab " + x.ab + " Leckerli (noch " + (x.ab - futter.gesamt()) + ")";
+  const b = BEDINGUNGEN[x.bed.k];
+  let jetzt = 0; try{ jetzt = b.wert(); }catch(e){}
+  return b.text(x.bed.n) + (x.bed.n > 1 ? " (" + jetzt + "/" + x.bed.n + ")" : "");
+}
 /* "beret+brille" -> ["beret","brille"]; "ohne" = bewusst ohne alles; "" = noch nie gewaehlt */
 function outfit(wert){
   const w = String(wert || "");
   if(!w || w === "ohne") return [];
   return w.split("+").filter(id=>sacheById(id));
+}
+/* Satz über Zsuzsis Aussehen, auf Französisch und Deutsch */
+function liste3(a, und){ return a.length <= 1 ? (a[0] || "") : a.slice(0, -1).join(", ") + " " + und + " " + a[a.length - 1]; }
+function zsuzsiSatz(ids){
+  const x = (ids || []).map(sacheById).filter(Boolean);
+  const auf = (p)=>x.filter(s=>s.platz === p);
+  const fr = [], de = [];
+  const tragen = x.filter(s=>["kopf","ohr","augen","hals","koerper","pfoten"].indexOf(s.platz) >= 0);
+  if(tragen.length){ fr.push("Zsuzsi porte " + liste3(tragen.map(s=>s.un), "et") + "."); de.push("Zsuzsi trägt " + liste3(tragen.map(s=>s.ein), "und") + "."); }
+  else{ fr.push("Zsuzsi ne porte rien."); de.push("Zsuzsi trägt nichts."); }
+  const haar = auf("frisur").concat(auf("farbe"));
+  if(haar.length){ fr.push("Elle a " + liste3(haar.map(s=>s.un), "et") + "."); de.push("Sie hat " + liste3(haar.map(s=>s.ein), "und") + "."); }
+  const fell = auf("fell")[0] || sacheById("blenheim");
+  fr.push("Son pelage est " + fell.adj + "."); de.push("Ihr Fell ist " + fell.adjDe + ".");
+  const ding = auf("ding")[0];
+  if(ding){ fr.push("Elle a apporté " + ding.un + "."); de.push("Sie hat " + ding.ein + " mitgebracht."); }
+  const ort = auf("kulisse")[0];
+  if(ort){ fr.push("Elle est " + ort.wo + "."); de.push("Sie ist " + ort.woDe + "."); }
+  return { fr: fr.join(" "), de: de.join(" ") };
 }
 const DOSE_MAX = 3;
 const futter = {
@@ -494,16 +615,16 @@ const futter = {
     const n = futter.naechstes();
     if(!n) return null;
     const z = futter.z();
-    const vorher = futter.sachenFrei().length;
+    const vorher = futter.sachenFrei().map(x=>x.id);
     const reiheVorher = futter.reihe();
     if(n.art === "haupt") z.fed[today()] = n.id;
     else if(n.art === "nach"){ z.fed[n.tag] = n.id + "@" + today(); delete z.dose[n.tag]; }
     else{ z.bonus[today()] = z.bonus[today()] || {}; z.bonus[today()][n.id] = true; }
     z.given = futter.gesamt();
-    const neu = futter.sachenFrei();
-    if(neu.length > vorher){
+    const neu = futter.sachenFrei().filter(x=>vorher.indexOf(x.id) < 0 && x.ab !== undefined);
+    if(neu.length){
       const s = neu[neu.length - 1];
-      futter.anziehen(s.id, true);
+      if(SALON.indexOf(s.platz) < 0) futter.anziehen(s.id, true);   /* Fell, Frisur und Ort sucht sie selbst aus */
       n.neueSache = s;
     }
     if(n.art === "nach" && !futter.nachholbar().length && futter.reihe() > reiheVorher) n.gerettet = futter.reihe();
@@ -513,26 +634,49 @@ const futter = {
   },
   gesamt(){ const z = futter.z(); return Object.keys(z.fed).length + Object.keys(z.bonus).reduce((a, k)=>a + Object.keys(z.bonus[k] || {}).length, 0); },
   heuteAnzahl(){ const z = futter.z(); return (z.fed[today()] ? 1 : 0) + Object.keys(z.bonus[today()] || {}).length + futter.nachgeholtHeute(); },
-  sachenFrei(){ const g = futter.gesamt(); return SACHEN.filter(x=>g >= x.ab); },
-  naechsteSache(){ const g = futter.gesamt(); return SACHEN.find(x=>g < x.ab) || null; },
-  /* Was Zsuzsi gerade traegt (Liste von Sachen). Noch nie gewaehlt: die zuletzt freigeschaltete. */
+  sachenFrei(){ const g = futter.gesamt(); return SACHEN.filter(x=>!x.standard && sacheFrei(x, g)); },
+  /* die naechste Sache, die mit Leckerli frei wird */
+  naechsteSache(){ const g = futter.gesamt(); return SACHEN.filter(x=>x.ab !== undefined && g < x.ab).sort((a, b)=>a.ab - b.ab)[0] || null; },
+  /* Was Zsuzsi gerade traegt (Liste von Sachen). Noch nie gewaehlt: die zuletzt freigeschaltete Leckerli-Sache. */
   outfit(){
     const w = futter.z().traegt || "";
+    if(!w){
+      const g = futter.gesamt();
+      const f = SACHEN.filter(x=>x.ab !== undefined && !x.standard && g >= x.ab && ["kopf","ohr","augen","hals"].indexOf(x.platz) >= 0).sort((a, b)=>a.ab - b.ab);
+      return f.length ? [f[f.length - 1].id] : [];
+    }
     const frei = futter.sachenFrei().map(x=>x.id);
-    if(!w){ const f = futter.sachenFrei(); return f.length ? [f[f.length - 1].id] : []; }
     return outfit(w).filter(id=>frei.indexOf(id) >= 0);
   },
+  /* was auf einem Platz gerade gewaehlt ist (oder die Standard-Sache) */
+  aufPlatz(platz, liste){
+    const o = liste || futter.outfit();
+    const id = o.find(x=>{ const s = sacheById(x); return s && s.platz === platz; });
+    if(id) return id;
+    const std = SACHEN.find(x=>x.platz === platz && x.standard);
+    return std ? std.id : "";
+  },
+  /* eine Liste so aendern, als wuerde id an- oder ausgezogen (fuer Vorschau und Anziehen) */
+  mitSache(id, liste, nurAn){
+    const s = sacheById(id);
+    let o = (liste || futter.outfit()).slice();
+    if(!s) return o;
+    if(o.indexOf(id) >= 0){ if(!nurAn) o = o.filter(x=>x !== id); }
+    else{
+      o = o.filter(x=>{ const y = sacheById(x); return y && y.platz !== s.platz; });
+      if(!s.standard) o.push(id);
+    }
+    return o.sort((a, b)=>PLAETZE.indexOf(sacheById(a).platz) - PLAETZE.indexOf(sacheById(b).platz));
+  },
+  setzen(liste){ futter.z().traegt = liste.length ? liste.join("+") : "ohne"; },
   /* an- oder ausziehen; eine Sache auf demselben Platz wird ersetzt */
   anziehen(id, nurAn){
     const s = sacheById(id);
-    if(!s || futter.gesamt() < s.ab) return;
-    let o = futter.outfit();
-    if(o.indexOf(id) >= 0){ if(!nurAn) o = o.filter(x=>x !== id); }
-    else o = o.filter(x=>{ const y = sacheById(x); return y && y.platz !== s.platz; }).concat([id]);
-    o.sort((a, b)=>PLAETZE.indexOf(sacheById(a).platz) - PLAETZE.indexOf(sacheById(b).platz));
-    futter.z().traegt = o.length ? o.join("+") : "ohne";
+    if(!s || (!s.standard && !sacheFrei(s))) return;
+    futter.setzen(futter.mitSache(id, null, nurAn));
   },
-  ausziehen(){ futter.z().traegt = "ohne"; },
+  /* Kleidung und Begleiter weg, Fell, Frisur und Ort bleiben */
+  ausziehen(){ futter.setzen(futter.outfit().filter(id=>SALON.indexOf(sacheById(id).platz) >= 0)); },
   /* ein Tag zaehlt fuer die Reihe, wenn gefuettert, nachgeholt oder aus der Vorratsdose */
   satt(k){ const z = futter.z(); return !!(z.fed[k] || z.dose[k]); },
   reihe(){
@@ -1216,7 +1360,7 @@ window.NC = {
   srs, SKILLS, logAnswer, accuracy, coverage, skillScore, weakestSkills, overallLevel, levelLabel,
   saveStill, fill, KEY,
   vorname, anrede,
-  futter, LECKERLI, leckerliById, nachgeholtAm, EXTRAS, SACHEN, PLAETZE, sacheById, outfit, DOSE_MAX,
+  futter, LECKERLI, leckerliById, nachgeholtAm, EXTRAS, SACHEN, PLAETZE, SALON, sacheById, sacheFrei, sacheWeg, outfit, zsuzsiSatz, DOSE_MAX,
   touchDay, currentStreak, minutesToday, streakAlive, activity,
   speech, dict, ai, remind,
   BLOCK_DEFS, buildPlan, planProgress, finishBlock,

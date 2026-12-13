@@ -27,10 +27,17 @@ zusätzlich in der Cloud gesichert, damit iPhone, iPad und Computer denselben St
   ein Notfall-Leckerli in der Vorratsdose (höchstens drei), das verpasste Tage von allein überbrückt.
   **Nachholen:** Ein oder zwei verpasste Tage lassen sich am Tag danach (oder dem Tag darauf)
   nachholen – erst das Tagesziel, dann je verpasstem Tag ein halbes Tagesziel mehr; die Reihe
-  bleibt dann ganz. Mit allen Leckerli zusammen werden 13 Sachen für Zsuzsi frei (Schleife,
-  Halsband, Baskenmütze, Gänseblümchen, Tuch, Ringelschal, Sonnenbrille, Lesebrille, Blumenkranz,
-  Matrosenmütze, Krönchen, Kochmütze, Doktorhut) – je mit französischem Namen und kombinierbar
-  (Kopf, Ohr, Augen, Hals). Alles auf einen Blick in „Zsuzsis Ecke“ (Napf auf der Startseite antippen).
+  bleibt dann ganz. Alles auf einen Blick in „Zsuzsis Ecke“ (Napf auf der Startseite antippen).
+- **Zsuzsis Garderobe & Salon**: Zsuzsi in ganzer Figur, gezeichnet nach der echten Zsuzsi
+  (kleiner Blenheim-Cavalier: dunkles Kastanienrot, Sommersprossen, weißer Schwanzpuschel).
+  73 Sachen auf elf Plätzen, frei kombinierbar: Frisuren (Löckchen, Zöpfchen, Dutt, Sommerschnitt,
+  Pudel-Pompons, Föhnwelle, Irokese), Strähnchen, Fellfarben, Kopf, Ohr, Augen, Hals, Kleidung,
+  Pfoten, Begleiter und Orte (Eiffelturm, Côte d'Azur, Montmartre, Bibliothek, Hörsaal …).
+  Die meisten werden mit Leckerli frei, manche nur mit Lernerfolgen (gelesene Texte, sichere
+  Wörter, Grammatik, Rekord-Reihe, Lerntage im Winter). Jede Sache hat ihren französischen Namen,
+  ein Satz beschreibt Zsuzsis Look auf Französisch (zum Anhören) und Deutsch. Dazu Salon-Szenen
+  mit Schere und Schaum, Kraulen per Tipp, „Überrasch mich“, drei Lieblings-Looks und ein Foto
+  zum Teilen. Zeichnungen in `js/zsuzsi-art.js`, Garderobe in `js/garderobe.js`.
 - **Zehn Designs** zum Umschalten in den Einstellungen (Salbei, Lavendel, Rosé, Côte d'Azur,
   Croissant, Papier, Paris la nuit, Bordeaux …)
 - **Vorlesen** mit der besten französischen Stimme des Geräts (natürliche Stimmen vor
@@ -48,7 +55,9 @@ index.html        Einstiegspunkt, lädt Daten und Module in fester Reihenfolge
 css/app.css       Gestaltung, Farbtokens für hell und dunkel
 js/core.js        Speicher, Wiederholungssystem, Antwortprüfung, Sprachausgabe, Tagesplan
 js/ui.js          Bausteine, Maskottchen (mit Zsuzsis Sachen), Übungsmotor
-js/futter.js      Napf, Füttern, Extra-Leckerli, Zsuzsis Ecke
+js/zsuzsi-art.js Zsuzsi als SVG: Kopf, ganze Figur, Fell, Frisuren, Sachen, Orte
+js/futter.js      Napf, Füttern, Extra-Leckerli, Nachholen, Zsuzsis Ecke
+js/garderobe.js   Garderobe & Salon, Lieblings-Looks, Foto
 js/merge.js       zwei Lernstände ohne Verlust zusammenführen (Browser und Server)
 js/sync.js        Abgleich zwischen Geräten per Code
 api/sync.js       Vercel-Funktion: speichert den Stand in einem privaten Vercel-Blob-Speicher
