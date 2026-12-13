@@ -610,3 +610,13 @@ body.onboarding .shell{max-width:720px}
 /* breite Inhalte (z. B. die Tab-Leiste der Garderobe) dürfen das Fenster nicht aufdrücken */
 .sheet .panel{grid-template-columns:minmax(0, 1fr)}
 .gb, .gb > *{min-width:0}
+
+/* Trialoge: jede Person hat ihre Farbe */
+.msg .sp.p0{color:var(--accent)}
+.msg .sp.p1{color:var(--blue)}
+.msg .sp.p2{color:var(--plum)}
+.msg .sp.p3{color:var(--sun)}
+.trio{display:flex; gap:8px; flex-wrap:wrap}
+.trio-p{display:flex; flex-direction:column; gap:1px; padding:8px 12px; border-radius:12px; background:var(--surface-2); border-left:3px solid var(--accent); font-size:.85rem; min-width:0; flex:1 1 120px}
+.trio-p small{color:var(--muted); font-size:.74rem; line-height:1.35}
+.trio-p.p1{border-left-color:var(--blue)} .trio-p.p2{border-left-color:var(--plum)}

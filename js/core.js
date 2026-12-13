@@ -849,6 +849,23 @@ const speech = {
     }catch(e){}
   },
 
+  /* Trialoge: jede Person bekommt eine eigene Stimme. Gibt es auf dem Geraet
+     mehrere gute franzoesische Stimmen, werden sie verteilt; sonst klingt
+     dieselbe Stimme etwas hoeher oder tiefer. */
+  stimme(i){
+    i = Math.max(0, i|0);
+    const pool = speech.frVoice ? [speech.frVoice] : [];
+    if(speech.frVoice && !(S && S.settings && S.settings.voiceURI)){
+      speech.voices
+        .filter(v => v !== speech.frVoice && /^fr-FR/i.test((v.lang||"").replace("_","-")) && speech.score(v) >= 50)
+        .sort((a,b)=> speech.score(b) - speech.score(a))
+        .forEach(v=>{ if(pool.length < 3 && !pool.some(p=>p.name === v.name)) pool.push(v); });
+    }
+    const voice = pool.length ? pool[i % pool.length] : null;
+    const pitch = (pool.length > i) ? 1 : [1, 1.22, 0.82][i % 3];
+    return { voice, pitch };
+  },
+
   async init(){
     try{
       if(window.claude && window.claude.use){
@@ -952,9 +969,10 @@ const speech = {
         const part = list[i++];
         let u;
         try{ u = new SpeechSynthesisUtterance(part); }catch(e){ fertig(); return; }
-        u.lang = (speech.frVoice && speech.frVoice.lang) || "fr-FR";
-        u.rate = rate; u.pitch = 1; u.volume = 1;
-        if(speech.frVoice) u.voice = speech.frVoice;
+        const stimme = (typeof opts.stimme === "number") ? speech.stimme(opts.stimme) : { voice:speech.frVoice, pitch:1 };
+        u.lang = (stimme.voice && stimme.voice.lang) || "fr-FR";
+        u.rate = rate; u.pitch = stimme.pitch; u.volume = 1;
+        if(stimme.voice) u.voice = stimme.voice;
         let weiter = false;
         const go = ()=>{ if(weiter) return; weiter = true; speech.clearTimer(); nextOne(); };
         u.onstart = ()=>{ if(mySeq !== speech.seq) return; if(!speech.speaking){ speech.speaking = true; speech.onstate && speech.onstate(true); } };
@@ -988,7 +1006,10 @@ const speech = {
     const token = ++speech.lineToken;
     for(const l of lines){
       if(token !== speech.lineToken) return;
-      await speech.say(l.text, l.rate ? { rate:l.rate } : null);
+      const o = {};
+      if(l.rate) o.rate = l.rate;
+      if(typeof l.stimme === "number") o.stimme = l.stimme;
+      await speech.say(l.text, o);
       if(token !== speech.lineToken) return;
       await new Promise(r=>setTimeout(r, 420));
     }

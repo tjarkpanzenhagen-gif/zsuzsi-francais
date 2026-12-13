@@ -121,6 +121,62 @@ V.lesen = function(host, nav, arg, blockKey){
   wrap.appendChild(lst);
 };
 
+/* Eingabezeile: tippen oder sprechen (Rollenspiele und Mitspielen) */
+function inputRow(onSend, placeholder){
+  const ta = el("textarea", { placeholder: placeholder||"Deine Antwort auf Französisch…", rows:"2", style:"min-height:62px" });
+  const bar2 = UI.accentBar(ta);
+  const hinweis = el("p", { class:"tiny muted", style:"min-height:16px" });
+  const row = el("div", { class:"row" });
+  if(NC.dict.available()){
+    let an = false, fest = "";
+    const mb = btn("Sprechen statt tippen", { cls:"btn sm", icon:"mic", onclick:async ()=>{
+      if(an){ await NC.dict.stop(); return; }
+      NC.speech.stop();
+      fest = ta.value.trim();
+      hinweis.textContent = "Mikrofon wird geöffnet…";
+      const ok = await NC.dict.start(
+        (t)=>{ ta.value = (fest ? fest+" " : "") + t; },
+        (t)=>{ fest = (fest ? fest+" " : "") + t; ta.value = fest; },
+        (aktiv)=>{
+          an = aktiv;
+          mb.lastChild.textContent = aktiv ? "Fertig" : "Sprechen statt tippen";
+          if(aktiv) hinweis.textContent = "Ich höre zu – sprich jetzt auf Französisch.";
+          else hinweis.textContent = NC.dict.lastError || (ta.value.trim() ? "Passt das so? Dann abschicken." : "");
+        });
+      if(!ok && !ta.value.trim()) hinweis.textContent = NC.dict.lastError || "Das Mikrofon klappt hier nicht – tippe deine Antwort einfach.";
+    }});
+    row.appendChild(mb);
+  }
+  row.appendChild(el("div",{class:"spacer"}));
+  const send = btn("Abschicken", { cls:"btn primary", icon:"arrow", onclick:()=>{ const v=ta.value.trim(); if(v){ ta.value=""; hinweis.textContent=""; onSend(v); } else { hinweis.textContent = "Schreib oder sprich zuerst etwas – auch ein halber Satz ist in Ordnung."; } } });
+  row.appendChild(send);
+  ta.addEventListener("keydown", e=>{ if(e.key==="Enter" && (e.metaKey||e.ctrlKey)){ e.preventDefault(); send.click(); } });
+  const box = el("div", { class:"stack", style:"gap:8px" }, [ ta, bar2, row, hinweis ]);
+  setTimeout(()=>ta.focus(), 50);
+  return { box, ta };
+}
+
+
+/* Wer spricht wie? Sprecher bekommen feste Stimmen nach ihrer Reihenfolge */
+const STIMMEN_CLAUDE = ["buttery","airy","glassy","rounded"];
+function sprecherIndex(liste){
+  const m = {}; (liste||[]).forEach((s,i)=> m[s] = i);
+  return (sp)=> (sp in m) ? m[sp] : 0;
+}
+/* Rollenspiel-Schritt: ein Gegenueber oder mehrere (Trialog) */
+function reden(s){
+  const p = s && s.partner;
+  if(!p) return [];
+  return Array.isArray(p) ? p : [p];
+}
+/* Wie nah ist ein Satz am Original? Anteil der Woerter, die vorkommen */
+function naehe(eigen, muster){
+  const w = (t)=> schluessel(String(t).toLowerCase().replace(/[’]/g,"'")).split(/[^a-z0-9']+/).filter(x=>x.length > 1);
+  const e = new Set(w(eigen)), m = w(muster);
+  if(!m.length) return 0;
+  return m.filter(x=>e.has(x)).length / m.length;
+}
+
 /* =================== HÖREN =================== */
 V.hoeren = function(host, nav, arg, blockKey){
   const D = window.DATA;
@@ -138,14 +194,17 @@ V.hoeren = function(host, nav, arg, blockKey){
     if(NC.speech.noFrenchVoice()){
       wrap.appendChild(banner("Auf diesem Gerät finde ich keine französische Stimme. Du kannst den Dialog trotzdem lesen und alle Aufgaben machen – lies ihn am besten laut mit. In Chrome klappt das Vorlesen meist.", "warn", "info"));
     }
-    const voices = ["buttery","airy","glassy","rounded"];
-    const spMap = {}; (d.speakers||[]).forEach((s,i)=> spMap[s] = voices[i % voices.length]);
+    const idx = sprecherIndex(d.speakers);
     const playBox = el("div", { class:"row" });
     const stateTxt = el("span", { class:"tiny muted" });
     function play(rate){
       stateTxt.textContent = "läuft…";
-      NC.speech.sayLines(d.lines.map(l=>({ text:l.fr, voice: spMap[l.sp], rate: rate })))
+      NC.speech.sayLines(d.lines.map(l=>({ text:l.fr, voice: STIMMEN_CLAUDE[idx(l.sp) % 4], stimme: idx(l.sp), rate: rate })))
         .then(()=>{ stateTxt.textContent = "fertig"; });
+    }
+    if((d.speakers||[]).length >= 3){
+      wrap.appendChild(el("div", { class:"trio" }, d.speakers.map((sp,i)=>
+        el("span", { class:"trio-p p"+i }, [ el("b",{text:sp}), d.roles && d.roles[sp] ? el("small",{text:d.roles[sp]}) : null ].filter(Boolean)))));
     }
     if(NC.speech.available()){
       playBox.appendChild(btn("Dialog anhören", { cls:"btn primary", icon:"play", onclick:()=>play(1) }));
@@ -158,11 +217,11 @@ V.hoeren = function(host, nav, arg, blockKey){
     const textBox = el("div", { class:"chat" , style:"display:none" });
     d.lines.forEach(l=>{
       const m = el("div", { class:"msg them" });
-      m.appendChild(el("span", { class:"sp", text:l.sp }));
+      m.appendChild(el("span", { class:"sp p"+(idx(l.sp)%4), text:l.sp }));
       m.appendChild(document.createTextNode(l.fr));
       m.appendChild(el("span", { class:"tr", text:l.de }));
       if(NC.speech.available()){
-        const b = btn("", { cls:"btn sm ghost", icon:"volume", aria:"Diese Zeile anhören", onclick:()=>NC.speech.say(l.fr) });
+        const b = btn("", { cls:"btn sm ghost", icon:"volume", aria:"Diese Zeile anhören", onclick:()=>NC.speech.say(l.fr, { stimme: idx(l.sp) }) });
         b.style.marginTop = "4px"; m.appendChild(b);
       }
       textBox.appendChild(m);
@@ -172,7 +231,8 @@ V.hoeren = function(host, nav, arg, blockKey){
       textBox.style.display = on ? "flex" : "none";
       toggle.lastChild.textContent = on ? "Text verbergen" : "Text anzeigen";
     }});
-    wrap.appendChild(el("div", { class:"row" }, [ toggle ]));
+    wrap.appendChild(el("div", { class:"row" }, [ toggle,
+      btn("Mitspielen", { cls:"btn ghost", icon:"mic", aria:"Eine Rolle selbst sprechen", onclick:()=>rolleWaehlen(d) }) ]));
     wrap.appendChild(textBox);
 
     wrap.appendChild(btn("Aufgaben ("+d.questions.length+")", { cls:"btn primary block", icon:"play", onclick:()=>{
@@ -186,6 +246,103 @@ V.hoeren = function(host, nav, arg, blockKey){
         done(d, res);
       }});
     }}));
+  }
+  /* --- Mitspielen: eine Rolle selbst sprechen, die App spricht die anderen --- */
+  function rolleWaehlen(d){
+    NC.speech.stop();
+    const zaehl = {}; d.lines.forEach(l=> zaehl[l.sp] = (zaehl[l.sp]||0) + 1);
+    sheet("Wen spielst du?", [
+      el("p",{class:"small muted",text:(d.speakers||[]).length >= 3
+        ? "Du übernimmst eine der drei Personen. Die anderen beiden spricht die App – du hörst zu und antwortest an deiner Stelle selbst."
+        : "Du übernimmst eine Person. Die andere spricht die App – an deiner Stelle sagst du den Satz selbst."}),
+      el("div",{class:"stack",style:"gap:8px; margin-top:10px"}, (d.speakers||[]).map((sp,i)=>
+        btn(sp + " · " + zaehl[sp] + " Sätze" + (d.roles && d.roles[sp] ? " · " + d.roles[sp] : ""), { cls:"btn block", icon:"chat", onclick:()=>{ closeSheet(); mitspielen(d, sp); } })))
+    ]);
+  }
+  function mitspielen(d, rolle){
+    NC.speech.stop();
+    wrap.innerHTML = "";
+    head(wrap, nav, ()=>{ NC.speech.stop(); open(d); }, d.title, "Du bist " + rolle);
+    const idx = sprecherIndex(d.speakers);
+    const mein = d.lines.filter(l=>l.sp === rolle).length;
+    const fort = el("div"); wrap.appendChild(fort);
+    const chat = el("div", { class:"chat card", style:"max-height:50vh; overflow:auto" });
+    const zone = el("div", { class:"stack" });
+    wrap.appendChild(chat); wrap.appendChild(zone);
+    let i = 0, eigene = 0, nah = 0;
+    function blase(l, wer, text){
+      const m = el("div", { class:"msg "+(wer==="me"?"me":"them") });
+      m.appendChild(el("span", { class:"sp p"+(idx(l.sp)%4), text:l.sp }));
+      m.appendChild(document.createTextNode(text));
+      if(wer !== "me") m.appendChild(el("span", { class:"tr", text:l.de }));
+      chat.appendChild(m); chat.scrollTop = chat.scrollHeight;
+      return m;
+    }
+    function weiter(){
+      if(!document.body.contains(zone)) return;
+      fort.innerHTML = ""; fort.appendChild(bar(i / d.lines.length));
+      if(i >= d.lines.length) return ende();
+      const l = d.lines[i];
+      if(l.sp !== rolle){
+        blase(l, "them", l.fr);
+        zone.innerHTML = "";
+        i++;
+        if(NC.speech.available()){
+          const hin = el("p",{class:"tiny muted",text:l.sp + " spricht …"});
+          zone.appendChild(hin);
+          const skip = btn("Weiter", { cls:"btn sm ghost", icon:"arrow", onclick:()=>{ NC.speech.stop(); weiter(); } });
+          zone.appendChild(el("div",{class:"row"},[ el("div",{class:"spacer"}), skip ]));
+          NC.speech.say(l.fr, { stimme: idx(l.sp) }).then(()=>{ if(zone.contains(skip)) setTimeout(()=>{ if(zone.contains(skip)) weiter(); }, 350); });
+        } else {
+          zone.appendChild(el("div",{class:"row"},[ el("div",{class:"spacer"}), btn("Weiter", { cls:"btn primary", icon:"arrow", onclick:weiter }) ]));
+        }
+        return;
+      }
+      /* Jetzt ist sie dran */
+      zone.innerHTML = "";
+      zone.appendChild(el("div",{class:"card flat"},[
+        el("p",{class:"tiny muted",text:"DU BIST DRAN – SAG ES AUF FRANZÖSISCH"}),
+        el("p",{style:"margin-top:4px",text:l.de})
+      ]));
+      const io = inputRow((txt)=>antwort(l, txt), "Was sagt " + rolle + "? Auf Französisch…");
+      zone.appendChild(io.box);
+      zone.appendChild(el("div",{class:"row tight"},[
+        btn("Original zeigen", { cls:"btn sm ghost", icon:"bulb", onclick:()=>antwort(l, "") })
+      ]));
+    }
+    function antwort(l, txt){
+      zone.innerHTML = "";
+      const n = txt ? naehe(txt, l.fr) : 0;
+      if(txt){ eigene++; blase(l, "me", txt); if(n >= .5) nah++; NC.logAnswer("Sprechen", n >= .5); }
+      else blase(l, "me", l.fr);
+      const urteil = !txt ? null : n >= .8 ? "Fast wörtlich wie im Original!" : n >= .5 ? "Sehr nah dran – der Sinn stimmt." : "Vergleich mal mit dem Original:";
+      const v = el("div", { class:"verdict "+(txt && n >= .5 ? "ok" : "near") });
+      if(urteil) v.appendChild(el("p",{class:"small",text:urteil}));
+      v.appendChild(el("p",{class:"tiny muted",style:"margin-top:4px",text:"Im Dialog sagt " + l.sp + ":"}));
+      v.appendChild(el("p",{class:"fr sol",text:l.fr}));
+      zone.appendChild(v);
+      const r = el("div",{class:"row tight"});
+      if(NC.speech.available()) r.appendChild(btn("Anhören",{cls:"btn sm ghost",icon:"volume",onclick:()=>NC.speech.say(l.fr, { stimme: idx(l.sp) })}));
+      const pb = UI.pronounceBtn(l.fr, "Nachsprechen"); if(pb) r.appendChild(pb);
+      r.appendChild(el("div",{class:"spacer"}));
+      r.appendChild(btn("Weiter", { cls:"btn primary", icon:"arrow", onclick:()=>{ i++; weiter(); } }));
+      zone.appendChild(r);
+    }
+    function ende(){
+      zone.innerHTML = "";
+      const satz = eigene
+        ? "Du hast " + rolle + " gespielt: <strong>" + nah + " von " + mein + "</strong> Sätzen waren nah am Original."
+        : "Du hast " + rolle + " mitgelesen. Beim nächsten Mal sag die Sätze vorher selbst – auch halb ist super.";
+      zone.appendChild(card([
+        mascot(NC.anrede(satz + " Bien joué, {name} !"), nah >= mein*.6 ? "party" : "happy", 56),
+        el("div",{class:"row",style:"margin-top:12px"},[
+          (d.speakers||[]).length > 1 ? btn("Andere Rolle", { cls:"btn", icon:"repeat", onclick:()=>rolleWaehlen(d) }) : null,
+          el("div",{class:"spacer"}),
+          btn("Zum Dialog", { cls:"btn primary", onclick:()=>open(d) })
+        ].filter(Boolean))
+      ]));
+    }
+    weiter();
   }
   function done(d, res){
     wrap.innerHTML = "";
@@ -219,7 +376,8 @@ V.hoeren = function(host, nav, arg, blockKey){
     const st = S.listening[d.id];
     const r = el("button", { class:"listrow", type:"button", onclick:()=>open(d) });
     r.appendChild(ring(st ? (st.pct||1) : 0, 34, ""));
-    r.appendChild(el("div",{class:"meta"},[ el("b",{text:d.title}), el("span",{text:d.topic+" · "+d.lines.length+" Sätze"}) ]));
+    const trio = (d.speakers||[]).length >= 3;
+    r.appendChild(el("div",{class:"meta"},[ el("b",{text:d.title}), el("span",{text:(trio ? "Trialog · " : "")+d.topic+" · "+d.lines.length+" Sätze"}) ]));
     r.appendChild(lvlChip(d.lvl));
     lst.appendChild(r);
   });
@@ -243,7 +401,7 @@ V.sprechen = function(host, nav, arg, blockKey){
       el("h4",{text:"Die Situation"}), el("p",{style:"margin-top:5px",text:r.setting}),
       el("div",{class:"grid2",style:"margin-top:12px"},[
         el("div",{class:"card flat"},[ el("p",{class:"tiny muted",text:"DU"}), el("p",{class:"small",text:r.yourRole}) ]),
-        el("div",{class:"card flat"},[ el("p",{class:"tiny muted",text:"DEIN GEGENÜBER"}), el("p",{class:"small",text:r.partnerRole}) ])
+        el("div",{class:"card flat"},[ el("p",{class:"tiny muted",text:(r.speakers||[]).length >= 2 ? "DIE BEIDEN ANDEREN" : "DEIN GEGENÜBER"}), el("p",{class:"small",text:r.partnerRole}) ])
       ]),
       el("div",{style:"margin-top:12px"},[ banner("<strong>Ziel:</strong> "+esc(r.goal), null, "target") ])
     ]));
@@ -261,7 +419,7 @@ V.sprechen = function(host, nav, arg, blockKey){
     }
     const row = el("div", { class:"stack" });
     row.appendChild(btn("Gespräch beginnen", { cls:"btn primary block", icon:"chat", onclick:()=>guided(r) }));
-    row.appendChild(el("p",{class:"tiny muted",text:"So läuft es: Dein Gegenüber sagt einen Satz, du antwortest frei – getippt oder gesprochen. Danach siehst du einen Musterantwortsatz. "+r.steps.length+" Schritte, etwa 5 Minuten."}));
+    row.appendChild(el("p",{class:"tiny muted",text:((r.speakers||[]).length >= 2 ? "So läuft es: Die beiden anderen reden – mal mit dir, mal miteinander –, dann bist du dran und antwortest frei" : "So läuft es: Dein Gegenüber sagt einen Satz, du antwortest frei")+" – getippt oder gesprochen. Danach siehst du einen Musterantwortsatz. "+r.steps.length+" Schritte, etwa 5 Minuten."}));
     if(NC.ai.available()){
       row.appendChild(btn("Freies Gespräch mit Zsuzsi", { cls:"btn block", icon:"star", onclick:()=>freeTalk(r) }));
       row.appendChild(el("p",{class:"tiny muted",text:"Im freien Gespräch antwortet dir ein echter Gesprächspartner, der improvisiert. Nichts ist vorgegeben."}));
@@ -284,40 +442,6 @@ V.sprechen = function(host, nav, arg, blockKey){
     chat.appendChild(m); chat.scrollTop = chat.scrollHeight;
     return m;
   }
-  function inputRow(onSend, placeholder){
-    const ta = el("textarea", { placeholder: placeholder||"Deine Antwort auf Französisch…", rows:"2", style:"min-height:62px" });
-    const bar2 = UI.accentBar(ta);
-    const hinweis = el("p", { class:"tiny muted", style:"min-height:16px" });
-    const row = el("div", { class:"row" });
-    if(NC.dict.available()){
-      let an = false, fest = "";
-      const mb = btn("Sprechen statt tippen", { cls:"btn sm", icon:"mic", onclick:async ()=>{
-        if(an){ await NC.dict.stop(); return; }
-        NC.speech.stop();
-        fest = ta.value.trim();
-        hinweis.textContent = "Mikrofon wird geöffnet…";
-        const ok = await NC.dict.start(
-          (t)=>{ ta.value = (fest ? fest+" " : "") + t; },
-          (t)=>{ fest = (fest ? fest+" " : "") + t; ta.value = fest; },
-          (aktiv)=>{
-            an = aktiv;
-            mb.lastChild.textContent = aktiv ? "Fertig" : "Sprechen statt tippen";
-            if(aktiv) hinweis.textContent = "Ich höre zu – sprich jetzt auf Französisch.";
-            else hinweis.textContent = NC.dict.lastError || (ta.value.trim() ? "Passt das so? Dann abschicken." : "");
-          });
-        if(!ok && !ta.value.trim()) hinweis.textContent = NC.dict.lastError || "Das Mikrofon klappt hier nicht – tippe deine Antwort einfach.";
-      }});
-      row.appendChild(mb);
-    }
-    row.appendChild(el("div",{class:"spacer"}));
-    const send = btn("Abschicken", { cls:"btn primary", icon:"arrow", onclick:()=>{ const v=ta.value.trim(); if(v){ ta.value=""; hinweis.textContent=""; onSend(v); } else { hinweis.textContent = "Schreib oder sprich zuerst etwas – auch ein halber Satz ist in Ordnung."; } } });
-    row.appendChild(send);
-    ta.addEventListener("keydown", e=>{ if(e.key==="Enter" && (e.metaKey||e.ctrlKey)){ e.preventDefault(); send.click(); } });
-    const box = el("div", { class:"stack", style:"gap:8px" }, [ ta, bar2, row, hinweis ]);
-    setTimeout(()=>ta.focus(), 50);
-    return { box, ta };
-  }
-
   /* --- geführtes Rollenspiel --- */
   function guided(r){
     const { chat, zone } = chatShell(r, "Gespräch Schritt für Schritt");
@@ -336,16 +460,23 @@ V.sprechen = function(host, nav, arg, blockKey){
       if(step >= r.steps.length) return finish();
       const s = r.steps[step];
       kopf();
-      bubble(chat, "them", s.partner.fr, s.partner.de);
-      if(NC.speech.available() && S.settings.autoSpeak) NC.speech.say(s.partner.fr);
+      const rd = reden(s);
+      const idx = sprecherIndex(r.speakers);
+      rd.forEach(p=>{
+        const m = bubble(chat, "them", p.fr, p.de);
+        if(p.sp) m.insertBefore(el("span", { class:"sp p"+(idx(p.sp)%4), text:p.sp }), m.firstChild);
+      });
+      chat.scrollTop = chat.scrollHeight;
+      const vorlesen = (rate)=> NC.speech.sayLines(rd.map(p=>({ text:p.fr, voice:STIMMEN_CLAUDE[idx(p.sp)%4], stimme:idx(p.sp), rate })));
+      if(NC.speech.available() && S.settings.autoSpeak) vorlesen();
       zone.innerHTML = "";
       const io = inputRow((txt)=>answer(txt, s));
       zone.appendChild(io.box);
 
       const helpers = el("div", { class:"row tight" });
       if(NC.speech.available()){
-        helpers.appendChild(btn("Nochmal hören", { cls:"btn sm ghost", icon:"volume", onclick:()=>NC.speech.say(s.partner.fr) }));
-        helpers.appendChild(btn("Langsam", { cls:"btn sm ghost", icon:"volume", aria:"Langsam anhören", onclick:()=>NC.speech.say(s.partner.fr, { rate:0.62 }) }));
+        helpers.appendChild(btn("Nochmal hören", { cls:"btn sm ghost", icon:"volume", onclick:()=>{ NC.speech.stop(); vorlesen(); } }));
+        helpers.appendChild(btn("Langsam", { cls:"btn sm ghost", icon:"volume", aria:"Langsam anhören", onclick:()=>{ NC.speech.stop(); vorlesen(0.62); } }));
       }
       helpers.appendChild(btn("Ich weiß nicht weiter", { cls:"btn sm ghost", icon:"bulb", onclick:()=>{
         sheet("So kannst du antworten", [
@@ -529,7 +660,7 @@ V.sprechen = function(host, nav, arg, blockKey){
     const st = S.roleplays[r.id];
     const row = el("button",{class:"listrow",type:"button",onclick:()=>intro(r)});
     row.appendChild(ring(st?1:0, 34, st?"✓":""));
-    row.appendChild(el("div",{class:"meta"},[ el("b",{text:r.title}), el("span",{text: st ? "schon geübt · "+r.goal : r.goal}) ]));
+    row.appendChild(el("div",{class:"meta"},[ el("b",{text:r.title}), el("span",{text: ((r.speakers||[]).length >= 2 ? "Trialog · " : "") + (st ? "schon geübt · "+r.goal : r.goal)}) ]));
     row.appendChild(lvlChip(r.lvl));
     lst.appendChild(row);
   });
@@ -556,7 +687,7 @@ function lexikon(){
   (D.grammar||[]).forEach(g=>{ (g.examples||[]).forEach(e=>add(e.fr)); (g.exercises||[]).forEach(e=>add(e.a)); });
   (D.texts||[]).forEach(t=>add(t.body));
   (D.listening||[]).forEach(d=>(d.lines||[]).forEach(l=>add(l.fr)));
-  (D.roleplays||[]).forEach(r=>(r.steps||[]).forEach(s=>{ add(s.partner && s.partner.fr); add(s.suggestions); }));
+  (D.roleplays||[]).forEach(r=>(r.steps||[]).forEach(s=>{ reden(s).forEach(p=>add(p.fr)); add(s.suggestions); }));
   (D.phrases||[]).forEach(p=>add(p.right));
   const formen = new Set();
   const ohne = {};

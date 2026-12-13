@@ -8,7 +8,7 @@ const { card, btn, chip, lvlChip, bar, ring, banner, mascot, icon, Runner, sheet
 /* ---------- Daten zusammenstellen ---------- */
 function buildData(){
   /* Die Wortschatzdateien überschneiden sich bei häufigen Wörtern: Dubletten herausnehmen */
-  const raw = [].concat(window.VOCAB1||[], window.VOCAB2||[], window.VOCAB3||[], window.VOCAB4||[], window.VOCAB5||[]);
+  const raw = [].concat(window.VOCAB1||[], window.VOCAB2||[], window.VOCAB3||[], window.VOCAB4||[], window.VOCAB5||[], window.VOCAB6||[]);
   const seen = {}, vocab = [];
   raw.forEach(v=>{
     /* Akzente gehoeren zum Wort: sale (schmutzig) und sale (salzig) sind zwei Eintraege */
@@ -22,8 +22,8 @@ function buildData(){
   const verbs = [].concat(window.VERBS1||[], window.VERBS2||[]);
   window.DATA = {
     vocab, vocabIndex:index, grammar, verbs,
-    texts: window.TEXTS||[], listening: window.LISTENING||[],
-    roleplays: window.ROLEPLAYS||[], phrases: window.PHRASES||[],
+    texts: window.TEXTS||[], listening: [].concat(window.LISTENING||[], window.LISTENING2||[]),
+    roleplays: [].concat(window.ROLEPLAYS||[], window.ROLEPLAYS2||[]), phrases: window.PHRASES||[],
     placement: window.PLACEMENT||[],
     writing: [
       { id:"w01", title:"Du stellst dich vor", lvl:"A2", from:"Freie Aufgabe",

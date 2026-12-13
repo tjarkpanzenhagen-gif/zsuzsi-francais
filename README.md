@@ -9,10 +9,15 @@ zusätzlich in der Cloud gesichert, damit iPhone, iPad und Computer denselben St
 - **Einstufungstest** (22 Aufgaben, aufsteigend) und daraus ein persönlicher Lernplan
 - **Tagesplan**, der sich jeden Tag neu baut: die schwächsten Kompetenzen zuerst,
   Wortschatz fest eingeplant, nie nur Vokabeln
-- **1041 Vokabeln** (neu: Tiere, Kleidung & Mode, Wetter & Jahreszeiten) mit Artikel, Plural, weiblicher Form, Beispielsatz und Fallenhinweis
+- **1189 Vokabeln** (neu: Feste & Traditionen, Behörden & Papierkram, Haushalt, Küche & Kochen, Umgangssprache, Mit Zsuzsi) mit Artikel, Plural, weiblicher Form, Beispielsatz und Fallenhinweis
 - **28 Grammatiklektionen** mit Erklärung, Tabellen, Stolpersteinen und 336 Übungen
 - **64 Verben** in sechs Zeiten inklusive passé simple
-- **18 Lesetexte**, **19 Hördialoge**, **16 Rollenspiele**, **123 Tipp- und Fehlerkarten**
+- **18 Lesetexte**, **30 Hördialoge**, **22 Rollenspiele**, **123 Tipp- und Fehlerkarten**
+- **Trialoge**: Hördialoge und Rollenspiele mit drei Personen. Jede Person bekommt eine eigene Stimme
+  (mehrere französische Stimmen des Geräts, sonst höher/tiefer). Bei Rollenspiel-Trialogen spricht die
+  App die beiden anderen, du bist die dritte Person.
+- **Mitspielen** bei jedem Hördialog: eine Rolle wählen, die App spricht die anderen, du sagst deine
+  Sätze selbst (Deutsch als Stichwort) und vergleichst mit dem Original
 - **Schreibtraining mit kompletter Korrektur**: Der ganze Text wird korrigiert und als
   richtige Fassung gezeigt (Änderungen grün), mit Erklärung jeder Änderung auf Deutsch und
   „In mein Textfeld übernehmen“. Grammatik, Angleichung und Verwechslungen prüft der freie

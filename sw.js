@@ -1,5 +1,5 @@
 /* Zsuzsi – Service Worker: Offline-Betrieb und Erinnerungen */
-const VERSION = "zsuzsi-v8";
+const VERSION = "zsuzsi-v9";
 const CFG = "zsuzsi-cfg";
 const CFG_KEY = "./__reminder";
 
@@ -7,10 +7,10 @@ const ASSETS = [
   "./", "./index.html", "./manifest.webmanifest", "./css/app.css",
   "./icons/icon-192.png?v=2", "./icons/icon-512.png?v=2", "./icons/icon-maskable-512.png?v=2",
   "./icons/apple-touch-icon.png?v=2", "./icons/icon-32.png?v=2",
-  "./data/vocab1.js", "./data/vocab2.js", "./data/vocab3.js", "./data/vocab4.js", "./data/vocab5.js",
+  "./data/vocab1.js", "./data/vocab2.js", "./data/vocab3.js", "./data/vocab4.js", "./data/vocab5.js", "./data/vocab6.js",
   "./data/verbs1.js", "./data/verbs2.js",
   "./data/grammar1.js", "./data/grammar2.js", "./data/grammar3.js",
-  "./data/texts.js", "./data/listening.js", "./data/roleplays.js",
+  "./data/texts.js", "./data/listening.js", "./data/listening2.js", "./data/roleplays.js", "./data/roleplays2.js",
   "./data/phrases.js", "./data/placement.js",
   "./js/merge.js", "./js/core.js", "./js/zsuzsi-art.js", "./js/ui.js", "./js/futter.js", "./js/garderobe.js", "./js/sync.js", "./js/views1.js", "./js/views2.js", "./js/dev.js", "./js/app.js"
 ];
