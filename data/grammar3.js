@@ -48,7 +48,7 @@ window.GRAMMAR3 = [
   {type:"choice", q:"Je ne crois pas qu'il ___ la vérité.", options:["dit","dise","dirait"], a:["dise"], hint:"Verneintes croire", why:"Verneintes croire que oder penser que kippt in den subjonctif."},
   {type:"transform", q:"Setze in den subjonctif: Il est possible que nous (faire) une erreur.", a:["Il est possible que nous fassions une erreur."], hint:"faire: que je fasse", why:"il est possible que verlangt den subjonctif: que nous fassions."},
   {type:"translate", q:"Obwohl er jung ist, kennt er die Stadt gut.", a:["Bien qu'il soit jeune, il connaît bien la ville.","Quoiqu'il soit jeune, il connaît bien la ville."], hint:"bien que + subjonctif", why:"Nach bien que und quoique steht immer der subjonctif."},
-  {type:"translate", q:"Es ist wichtig, dass ihr pünktlich seid.", a:["Il est important que vous soyez à l'heure.","Il est important que vous soyez ponctuels."], hint:"être, vous-Form", why:"il est important que verlangt den subjonctif: que vous soyez."}
+  {type:"translate", q:"Es ist wichtig, dass ihr pünktlich seid.", a:["Il est important que vous soyez à l'heure.","Il est important que vous soyez ponctuels.","C'est important que vous soyez à l'heure."], hint:"être, vous-Form", why:"il est important que verlangt den subjonctif: que vous soyez."}
  ]},
 
 {id:"g14", title:"Der Imperativ und höfliche Aufforderungen", lvl:"A2", area:"Modi",
@@ -58,7 +58,7 @@ window.GRAMMAR3 = [
   "Bei den Verben auf -er fällt in der tu-Form das s weg: parle, mange, va. Eine Ausnahme gibt es vor y und en, wo das s aus Klanggründen zurückkommt: vas-y, manges-en.",
   "Vier Verben haben eigene Imperativformen: être (sois, soyons, soyez), avoir (aie, ayons, ayez), savoir (sache, sachons, sachez) und vouloir (veuille, veuillez), das fast nur in der Höflichkeitsformel veuillez vorkommt.",
   "Pronomen wandern: Im bejahten Satz stehen sie hinter dem Verb, mit Bindestrich, und me und te werden zu moi und toi. Im verneinten Satz stehen sie wieder vor dem Verb und behalten ihre normale Form.",
-  "Im Alltag klingt der nackte Imperativ oft schroff. Höflicher sind Pourriez-vous ..., Vous pourriez ... oder Veuillez ... Und in Rezepten, Anleitungen und Prüfungsaufgaben steht statt des Imperativs der Infinitiv: Mélanger les œufs. Lisez das in einer Klausuraufgabe als Anweisung an dich."
+  "Im Alltag klingt der nackte Imperativ oft schroff. Höflicher sind Pourriez-vous ..., Vous pourriez ... oder Veuillez ... Und in Rezepten, Anleitungen und Prüfungsaufgaben steht statt des Imperativs der Infinitiv: Mélanger les œufs. Lies das in einer Klausuraufgabe als Anweisung an dich."
  ],
  tables:[
   {caption:"Die drei Formen", head:["Verb","tu","nous","vous"],
@@ -79,7 +79,7 @@ window.GRAMMAR3 = [
   {fr:"N'ayez pas peur de faire des fautes.", de:"Habt keine Angst, Fehler zu machen."}
  ],
  pitfalls:[
-  "Das weggefallene s bei den -er-Verben wird im Deutschunterricht selten betont: es heißt parle und va, nicht parles und vas.",
+  "Das weggefallene s bei den -er-Verben wird im Französischunterricht selten betont: es heißt parle und va, nicht parles und vas.",
   "me und te werden nur im bejahten Imperativ zu moi und toi. Verneint bleiben sie me und te.",
   "Der Bindestrich im bejahten Imperativ gehört zur Rechtschreibung: donne-le-moi, nicht donne le moi.",
   "Der Infinitiv in Aufgabenstellungen ist keine Grammatikschlamperei, sondern die übliche Form. Erkenne ihn als Anweisung."
@@ -95,7 +95,7 @@ window.GRAMMAR3 = [
   {type:"fill", q:"___ patients, l'examen commence bientôt. (être, vous)", a:["Soyez"], hint:"unregelmäßig", why:"soyez ist die vous-Form von être im Imperativ."},
   {type:"transform", q:"Bilde den Imperativ für nous: Nous allons au cinéma.", a:["Allons au cinéma."], hint:"Pronomen weglassen.", why:"Die nous-Form des Imperativs entspricht der Präsensform ohne Pronomen: allons."},
   {type:"translate", q:"Hab keine Angst.", a:["N'aie pas peur.","N'ayez pas peur."], hint:"avoir ist unregelmäßig.", why:"avoir im Imperativ: aie, ayons, ayez. Verneint: n'aie pas."},
-  {type:"choice", q:"Welche Form steht typischerweise in einem Rezept?", options:["Mélangez les œufs.","Mélanger les œufs.","Vous mélangez les œufs."], a:["Mélanger les œufs."], hint:"Anleitungen", why:"In Rezepten und Aufgabenstellungen steht der Infinitiv."},
+  {type:"choice", q:"Welche unpersönliche Form (statt des Imperativs) steht oft in Rezepten?", options:["Mélangez les œufs.","Mélanger les œufs.","Vous mélangez les œufs."], a:["Mélanger les œufs."], hint:"Anleitungen", why:"In Rezepten und Aufgabenstellungen steht der Infinitiv."},
   {type:"translate", q:"Sag es ihm nicht.", a:["Ne le lui dis pas.","Ne le lui dites pas."], hint:"Beide Pronomen vor das Verb.", why:"Verneint stehen die Pronomen vor dem Verb, direkt vor indirekt: ne le lui dis pas."}
  ]}
 ];

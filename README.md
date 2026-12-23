@@ -24,8 +24,12 @@ zusätzlich in der Cloud gesichert, damit iPhone, iPad und Computer denselben St
   Dienst LanguageTool (kostenlos, ohne Anmeldung); ohne Internet bleibt die eigene Prüfung: fehlende oder falsche Akzente, œ, Großschreibung
   am Satzanfang, klein geschriebene Wochentage und Monate, Apostroph-Pflicht (je ai → j'ai),
   à le / de le → au / du und das Satzzeichen am Ende. Fehler werden im Text markiert und lassen
-  sich mit einem Tipp übernehmen. Getestet: 0 Fehlalarme auf 2172 App-Sätzen.
+  sich mit einem Tipp übernehmen. Angefangene Texte bleiben als Entwurf auf dem Gerät,
+  fertige werden gespeichert und lassen sich weiterschreiben.
+- **Wörter antippen**: in Lesetexten und Hördialogen jedes Wort antippen, Bedeutung und Aussprache
+  sehen und mit „Auf meinen Stapel“ zum Lernen vormerken
 - **Eigene Vokabelliste**, Wiederholungssystem nach SM-2, Fortschrittsseite
+- **Üben**: Hören, Lesen, Sprechen, Schreiben, Konjugation, eigene Wörter und Tipps auf einer Seite
 - **Zsuzsi füttern statt Streak**: Tagesziel geschafft → ein Leckerli, das Klara Zsuzsi selbst
   gibt. Extra-Leckerli fürs doppelte und dreifache Tagesziel, die komplette Einheit und jede
   volle Woche (höchstens drei am Tag). Am 3. und 7. Tag am Stück und danach jede volle Woche
@@ -60,16 +64,21 @@ index.html        Einstiegspunkt, lädt Daten und Module in fester Reihenfolge
 css/app.css       Gestaltung, Farbtokens für hell und dunkel
 js/core.js        Speicher, Wiederholungssystem, Antwortprüfung, Sprachausgabe, Tagesplan
 js/ui.js          Bausteine, Maskottchen (mit Zsuzsis Sachen), Übungsmotor
-js/zsuzsi-art.js Zsuzsi als SVG: Kopf, ganze Figur, Fell, Frisuren, Sachen, Orte
+js/zsuzsi-art.js  Zsuzsi als SVG: Kopf, ganze Figur, Fell, Frisuren, Sachen, Orte
 js/futter.js      Napf, Füttern, Extra-Leckerli, Nachholen, Zsuzsis Ecke
 js/garderobe.js   Garderobe & Salon, Lieblings-Looks, Foto
 js/merge.js       zwei Lernstände ohne Verlust zusammenführen (Browser und Server)
 js/sync.js        Abgleich zwischen Geräten per Code
 api/sync.js       Vercel-Funktion: speichert den Stand in einem privaten Vercel-Blob-Speicher
-js/views1.js      Start, Vokabeln, eigene Liste, Grammatik, Konjugation
+js/woerterbuch.js Nachschlagen in Texten: Grundform, Verbform, Bedeutung, Wort vormerken
+js/korrektur.js   Textkorrektur fürs Schreibtraining (eigene Prüfung und LanguageTool)
+js/views1.js      Start, Üben, Vokabeln, eigene Liste, Grammatik, Konjugation
 js/views2.js      Lesen, Hören, Sprechen, Schreiben, Tipps, Fortschritt, Einstellungen
 js/app.js         Einstufung, Navigation, Start
+js/dev.js         Entwicklermodus
+sw.js             Offline-Speicher und Erinnerungen
 data/*.js         Lerninhalte, je Datei ein `window.X = [...]`
+test/app.test.js  prüft Inhalte und Lernlogik
 ```
 
 Kein Build. Die einzige Abhängigkeit ist `@vercel/blob` für die Abgleich-Funktion. Lokal starten:
@@ -77,6 +86,15 @@ Kein Build. Die einzige Abhängigkeit ist `@vercel/blob` für die Abgleich-Funkt
 ```bash
 python3 -m http.server 8000
 ```
+
+Tests (ohne Installation, Node ab Version 20):
+
+```bash
+node --test
+```
+
+Neue Dateien in `index.html` **und** in der Liste `ASSETS` in `sw.js` eintragen; der Test meldet,
+wenn eine fehlt.
 
 ## Lizenz
 
@@ -90,7 +108,9 @@ geht es über Teilen → „Zum Home-Bildschirm“.
 
 Danach läuft Zsuzsi als eigene App mit eigenem Symbol, ohne Browserleiste und
 **vollständig offline** – alle Lektionen liegen über einen Service Worker auf
-dem Gerät.
+dem Gerät. Die App startet sofort aus diesem Speicher und sucht im Hintergrund nach
+Änderungen. Gibt es welche, erscheint „Zsuzsi hat etwas Neues gelernt“ mit „Neu laden“.
+Unter `localhost` ist der Speicher abgeschaltet; zum Ausprobieren `127.0.0.1` benutzen.
 
 ## Erinnerungen
 

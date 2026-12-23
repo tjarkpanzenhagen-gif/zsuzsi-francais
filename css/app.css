@@ -90,6 +90,7 @@ h1,h2,h3,h4{
 h1{font-size:clamp(1.65rem, 1.3rem + 1.6vw, 2.15rem); letter-spacing:-.022em}
 h2{font-size:1.33rem} h3{font-size:1.08rem} h4{font-size:.95rem; letter-spacing:0}
 p{margin:0}
+ul{margin:8px 0 0; padding-left:20px}
 button{font:inherit; color:inherit}
 a{color:var(--accent-ink); text-underline-offset:3px}
 :focus-visible{outline:2.5px solid var(--accent); outline-offset:3px; border-radius:7px}
@@ -203,7 +204,6 @@ main{flex:1; min-width:0; padding:22px max(18px, env(safe-area-inset-left)) 104p
   box-shadow:0 1px 1px rgba(20,28,23,.1), 0 10px 22px -14px var(--accent);
 }
 
-
 .btn.primary:hover{filter:brightness(1.05)}
 .btn.ghost{background:transparent; border-color:transparent; box-shadow:none}
 .btn.ghost:hover{background:var(--surface-2); border-color:var(--line)}
@@ -237,10 +237,11 @@ label.field > input, label.field > textarea, label.field > select{font-weight:40
 
 .bar{height:7px; border-radius:99px; background:var(--surface-3); overflow:hidden}
 .bar > i{display:block; height:100%; border-radius:99px; background:var(--accent); transition:width .6s var(--ease)}
-.bar.blue > i{background:var(--blue)} .bar.plum > i{background:var(--plum)} .bar.sun > i{background:var(--sun)}
+.bar.blue > i{background:var(--blue)} .bar.sun > i{background:var(--sun)}
 
-.grid2{display:grid; grid-template-columns:repeat(auto-fit, minmax(168px,1fr)); gap:12px}
-.grid3{display:grid; grid-template-columns:repeat(auto-fit, minmax(132px,1fr)); gap:12px}
+.grid2{display:grid; grid-template-columns:repeat(auto-fit, minmax(max(140px, 30%),1fr)); gap:12px}
+.grid3{display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:clamp(8px, 2.4vw, 12px)}
+.grid3 .tile{padding:clamp(11px, 3vw, 15px)}
 
 .tile{
   display:flex; flex-direction:column; gap:3px; padding:15px; border-radius:var(--r);
@@ -250,7 +251,7 @@ label.field > input, label.field > textarea, label.field > select{font-weight:40
 .tile:hover{transform:translateY(-2px); border-color:color-mix(in srgb, var(--accent) 36%, var(--line)); box-shadow:var(--sh-2)}
 .tile > svg{color:var(--accent); margin-bottom:5px}
 .tile .k{font-size:1.72rem; font-family:var(--font-display); font-weight:600; font-variant-numeric:tabular-nums; letter-spacing:-.02em; line-height:1.05}
-.tile .l{font-size:.775rem; color:var(--muted); font-weight:700}
+.tile .l{hyphens:auto; -webkit-hyphens:auto; font-size:.775rem; color:var(--muted); font-weight:700}
 
 /* ---------- Maskottchen ---------- */
 .mascot{display:flex; gap:13px; align-items:flex-start}
@@ -336,13 +337,6 @@ mark.g{background:color-mix(in srgb, var(--good) 26%, transparent); border-radiu
 .progressline i.wrong{background:var(--bad)}
 .progressline i.now{background:var(--ink-2)}
 
-.flashcard{
-  border-radius:var(--r-lg); border:1px solid var(--line); background:var(--surface); padding:30px 20px;
-  text-align:center; display:grid; gap:10px; min-height:172px; align-content:center; box-shadow:var(--sh-2);
-}
-.flashcard .word{font-family:var(--font-display); font-size:2.1rem; font-weight:600; line-height:1.12; letter-spacing:-.02em}
-.flashcard .sub{color:var(--muted); font-size:.9rem}
-
 /* ---------- Dialog ---------- */
 .chat{display:flex; flex-direction:column; gap:11px; padding:4px 0}
 .msg{max-width:84%; padding:11px 14px; border-radius:16px; font-size:.97rem; line-height:1.5; box-shadow:var(--sh-1)}
@@ -357,8 +351,9 @@ mark.g{background:color-mix(in srgb, var(--good) 26%, transparent); border-radiu
 
 /* ---------- Lesen ---------- */
 .reader{font-size:1.08rem; line-height:1.82; display:grid; gap:15px; letter-spacing:.002em}
-.gw{border-bottom:1.5px dotted var(--blue); cursor:pointer; border-radius:2px; transition:background .15s var(--ease)}
-.gw:hover{background:var(--blue-soft)}
+.w{cursor:pointer; border-radius:3px; -webkit-tap-highlight-color:var(--blue-soft)}
+.w:hover, .w:active{background:var(--blue-soft)}
+.gw{border-bottom:1.5px dotted var(--blue)}
 
 table.tbl{width:100%; border-collapse:separate; border-spacing:0; font-size:.9rem; overflow:hidden; border-radius:var(--r-sm)}
 table.tbl th, table.tbl td{border-bottom:1px solid var(--line); padding:9px 11px; text-align:left}
@@ -387,18 +382,21 @@ details.acc[open] > summary::after{content:"–"}
 details.acc .body{padding:0 16px 16px; display:grid; gap:10px}
 
 .sheet{
-  position:fixed; inset:0; z-index:60; background:color-mix(in srgb, #070b09 58%, transparent);
+  position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none; margin:0; padding:0; border:0;
+  color:inherit; background:color-mix(in srgb, #070b09 58%, transparent);
   display:grid; place-items:end center; backdrop-filter:blur(3px); animation:fadein .2s var(--ease)
 }
+.sheet::backdrop{background:none}
+.sheet .panel:focus{outline:none}
 .sheet .panel{
   background:var(--surface); width:100%; max-width:560px; border-radius:var(--r-xl) var(--r-xl) 0 0;
   padding:20px 20px calc(20px + env(safe-area-inset-bottom));
-  max-height:86vh; overflow:auto; display:grid; gap:13px; box-shadow:var(--sh-3);
+  max-height:86dvh; overflow:auto; overscroll-behavior:contain; display:grid; gap:13px; box-shadow:var(--sh-3);
   animation:slideup .28s var(--ease);
 }
 @media (min-width:640px){
   .sheet{place-items:center}
-  .sheet .panel{border-radius:var(--r-lg); max-height:82vh; animation:pop .26s var(--ease)}
+  .sheet .panel{border-radius:var(--r-lg); max-height:82dvh; animation:pop .26s var(--ease)}
 }
 @keyframes fadein{from{opacity:0} to{opacity:1}}
 @keyframes slideup{from{transform:translateY(26px); opacity:0} to{transform:none; opacity:1}}
@@ -421,6 +419,13 @@ details.acc .body{padding:0 16px 16px; display:grid; gap:10px}
 .banner svg{width:17px; height:17px; flex:none; margin-top:3px}
 .banner strong{font-weight:800}
 
+/* Finger brauchen groessere Flaechen als der Mauszeiger */
+@media (pointer:coarse){
+  button{min-height:44px}
+  .btn.sm, .iconbtn, .accents button{min-width:44px}
+  summary{padding-block:10px}
+}
+
 /* ---------- Bewegung ---------- */
 .fade{animation:fade .32s var(--ease) both}
 @keyframes fade{from{opacity:0; transform:translateY(6px)} to{opacity:1; transform:none}}
@@ -440,7 +445,6 @@ details.acc .body{padding:0 16px 16px; display:grid; gap:10px}
 body.onboarding .tabbar, body.onboarding .sidenav{display:none}
 body.onboarding main{padding-bottom:40px}
 body.onboarding .shell{max-width:720px}
-.sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
 
 /* ---------- Designs (Einstellungen → Aussehen) ---------- */
 :root[data-theme="lavendel"]{

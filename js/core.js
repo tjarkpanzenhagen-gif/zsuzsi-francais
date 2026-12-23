@@ -28,7 +28,7 @@ function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
 function shuffle(a){ const r=a.slice(); for(let i=r.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [r[i],r[j]]=[r[j],r[i]]; } return r; }
 function sample(a,n){ return shuffle(a).slice(0,n); }
 function pick(a){ return a[Math.floor(Math.random()*a.length)]; }
-function today(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function today(){ return dayKey(new Date()); }
 function dayKey(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
 function addDays(key, n){ const [y,m,d]=key.split("-").map(Number); const dt=new Date(y,m-1,d); dt.setDate(dt.getDate()+n); return dayKey(dt); }
 function daysBetween(a,b){ const pa=a.split("-").map(Number), pb=b.split("-").map(Number);
@@ -41,6 +41,7 @@ function anrede(str){ return String(str).replace(/\{name\}/g, esc(vorname())); }
 
 /* ---------- Speicher ---------- */
 const KEY = "zsuzsi.v1";
+const ENTWUERFE = "zsuzsi.entwuerfe";   /* angefangene Schreibaufgaben, nur auf diesem Geraet */
 const DEFAULTS = () => ({
   v: 1,
   created: today(),
@@ -122,7 +123,7 @@ if(typeof window !== "undefined"){
 /* Speichern ohne Zeitstempel (nach dem Abgleich) */
 function saveStill(){ abschnitteMerken(); try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ storageOK = false; } }
 function nachSpeichern(){ try{ window.SYNC && window.SYNC.geaendert(); }catch(e){} }
-function reset(){ try{ localStorage.removeItem(KEY); localStorage.removeItem("zsuzsi.sync"); }catch(e){} fill(S, DEFAULTS()); abschnitteMerken(); }
+function reset(){ try{ [KEY, "zsuzsi.sync", ENTWUERFE].forEach(k=>localStorage.removeItem(k)); }catch(e){} fill(S, DEFAULTS()); abschnitteMerken(); }
 
 /* ---------- Textvergleich ---------- */
 const MAP = {"œ":"oe","Œ":"OE","æ":"ae","Æ":"AE"};
@@ -176,7 +177,9 @@ function charDiff(user, right){
   }
   return html;
 }
-/* verdict: ok | accent | case | near | no */
+/* "la maison" -> ["la", "maison"]; ohne Artikel ist der erste Teil leer */
+function artikelTrennen(s){ const m = s.match(/^(l'|(?:le|la|les|un|une|des) )(.+)$/); return m ? [m[1].trim(), m[2]] : ["", s]; }
+/* verdict: ok | accent | case | article | near | no */
 function check(userRaw, accepted, opts){
   opts = opts || {};
   const strict = opts.strict !== false;
@@ -199,6 +202,10 @@ function check(userRaw, accepted, opts){
   }
   if(bestKind === "accent") return { verdict: strict?"accent":"ok", best, note:"Die Buchstaben stimmen, die Akzente noch nicht." };
   for(const r of list){
+    const [au, wu] = artikelTrennen(deacc(user).toLowerCase()), [ar, wr] = artikelTrennen(deacc(r).toLowerCase());
+    if(ar && wu === wr && au !== ar) return { verdict:"article", best:r, note: au ? "Lern den Artikel immer mit dem Wort zusammen." : "Hier fehlt der Artikel." };
+  }
+  for(const r of list){
     const dist = lev(deacc(user).toLowerCase(), deacc(r).toLowerCase());
     if(dist < bestScore){ bestScore = dist; best = r; }
   }
@@ -218,20 +225,25 @@ const srs = {
   },
   /* g: 0 = wusste ich nicht, 3 = schwer, 4 = richtig, 5 = leicht */
   grade(id, g){
-    const c = srs.ensure(id);
-    c.seen++; c.last = today();
+    const c = srs.ensure(id), t = today();
+    const spaet = daysBetween(c.due, t);
+    c.seen++; c.last = t;
+    /* vor der Zeit gekonnt (Themen, Mischung) beweist nichts Neues: der Termin bleibt */
+    if(g >= 3 && spaet < 0){ save(); return c; }
     if(g < 3){
       c.reps = 0; c.i = 0; c.lapses++;
       c.e = clamp(c.e - 0.22, 1.3, 2.9);
-      c.due = today();
+      c.due = t;
     }else{
       c.reps++;
       c.e = clamp(c.e + (0.1 - (5-g)*(0.08 + (5-g)*0.02)), 1.3, 2.9);
       if(c.reps === 1) c.i = g===5 ? 2 : 1;
       else if(c.reps === 2) c.i = g===5 ? 6 : 3;
-      else c.i = Math.max(1, Math.round(c.i * c.e));
+      else c.i = Math.max(1, Math.round((c.i + spaet / 2) * c.e));   /* spaet und trotzdem gewusst zaehlt mehr */
       if(g === 3) c.i = Math.max(1, Math.round(c.i * 0.6));
-      c.due = addDays(today(), c.i);
+      /* leicht streuen, damit zusammen gelernte Woerter nicht fuer immer am selben Tag dran sind */
+      const streu = c.i < 3 ? 0 : Math.max(1, Math.round(c.i * 0.08));
+      c.due = addDays(t, c.i + Math.round((Math.random() * 2 - 1) * streu));
     }
     save();
     return c;
@@ -1303,7 +1315,7 @@ function buildPlan(force){
     if((k === "newvocab" || k === "hard") && vocabBlocks >= 2) continue;
     const m = Math.min(COST[k] || 7, left);
     if(m < 4) continue;
-    blocks.push({ k, min:m, n: k === "newvocab" ? Math.round(m*1.6) : 1, done:false });
+    blocks.push({ k, min:m, n: k === "newvocab" ? Math.round(m * (dueCount > 60 ? 0.8 : 1.6)) : 1, done:false });   /* viel offen: weniger Neues */
     left -= m;
     if(k === "newvocab" || k === "hard") vocabBlocks++;
   }
@@ -1335,6 +1347,19 @@ function finishBlock(k){
 }
 
 /* ---------- Datenzugriff ---------- */
+/* eigenes Wort speichern; dasselbe Wort mit derselben Bedeutung nicht zweimal */
+function wortAnlegen(o){
+  const fr = unify(o.fr);
+  const da = S.own.find(x=>x.fr.toLowerCase() === fr.toLowerCase() && x.de.toLowerCase() === o.de.toLowerCase());
+  if(da) return da;
+  const artikel = ((fr.match(/^(le |la |l'|les |un |une )/i) || [""])[0]).trim().toLowerCase();
+  const neu = { id:"own"+Date.now().toString(36), fr, w:fr.replace(/^(le |la |l'|les |un |une )/i, ""), de:o.de,
+    pos: o.pos || (artikel ? "nom" : /^(se |s')/.test(fr) || (/(er|ir|re)$/.test(fr) && /^[a-zäöüß ]+n\b/.test(o.de)) ? "verbe" : "expr"),
+    g: o.g || (/^(la|une)$/.test(artikel) ? "f" : /^(le|un)$/.test(artikel) ? "m" : null),
+    pl:null, fem:null, lvl:"A2", topic:"Eigene Wörter", ex:o.ex || "", exDe:"", note:null };
+  S.own.push(neu); save();
+  return neu;
+}
 function allVocabIds(){ return window.DATA.vocab.map(v=>v.id).concat(S.own.map(o=>o.id)); }
 function vocabById(id){ return window.DATA.vocabIndex[id] || S.own.find(o=>o.id===id) || null; }
 function levelRank(l){ return { A1:1, A2:2, B1:3, B2:4 }[l] || 2; }
@@ -1379,12 +1404,12 @@ window.NC = {
   get S(){ return S; }, load, save, saveNow, reset, get storageOK(){ return storageOK; },
   unify, stripPunct, deacc, lev, check, charDiff, verdictOK, verdictPartial,
   srs, SKILLS, logAnswer, accuracy, coverage, skillScore, weakestSkills, overallLevel, levelLabel,
-  saveStill, fill, KEY,
+  saveStill, fill, KEY, ENTWUERFE,
   vorname, anrede,
   futter, LECKERLI, leckerliById, nachgeholtAm, EXTRAS, SACHEN, PLAETZE, SALON, sacheById, sacheFrei, sacheWeg, outfit, zsuzsiSatz, DOSE_MAX,
   touchDay, currentStreak, minutesToday, streakAlive, activity,
   speech, dict, ai, remind,
   BLOCK_DEFS, buildPlan, planProgress, finishBlock,
-  allVocabIds, vocabById, levelRank, userRank, GOAL, goalProgress, etaDays
+  allVocabIds, vocabById, wortAnlegen, levelRank, userRank, GOAL, goalProgress, etaDays
 };
 })();

@@ -177,7 +177,7 @@ window.VERBS1 = [
  subj:["vive","vives","vive","vivions","viviez","vivent"],
  passeSimple:["vécus","vécus","vécut","vécûmes","vécûtes","vécurent"],
  imperatif:["vis","vivons","vivez"],
- note:"Partizip und Passé simple mit dem Sonderstamm véc-. Präsens Singular klingt wie voir (vis) und suivre."},
+ note:"Partizip und Passé simple mit dem Sonderstamm véc-. Präsens Singular je vis ist formgleich mit dem Passé simple von voir (je vis)."},
 
 {inf:"suivre", de:"folgen; besuchen (Kurs)", group:"3. Gruppe", aux:"avoir", pp:"suivi", ppAccord:false, ger:"suivant",
  present:["suis","suis","suit","suivons","suivez","suivent"],
@@ -289,14 +289,14 @@ window.VERBS1 = [
  imperatif:["reçois","recevons","recevez"],
  note:"Cédille vor o und u, damit das c weich bleibt: je reçois, reçu. Stammwechsel reçoi-/recev-. Ebenso apercevoir, décevoir."},
 
-{inf:"s'asseoir", de:"sich setzen", group:"3. Gruppe", aux:"être", pp:"assis", ppAccord:true, ger:"asseyant",
+{inf:"s'asseoir", de:"sich setzen", group:"3. Gruppe", aux:"être", pp:"assis", ppAccord:true, ger:"s'asseyant",
  present:["assieds","assieds","assied","asseyons","asseyez","asseyent"],
  imparfait:["asseyais","asseyais","asseyait","asseyions","asseyiez","asseyaient"],
  futur:["assiérai","assiéras","assiéra","assiérons","assiérez","assiéront"],
  cond:["assiérais","assiérais","assiérait","assiérions","assiériez","assiéraient"],
  subj:["asseye","asseyes","asseye","asseyions","asseyiez","asseyent"],
  passeSimple:["assis","assis","assit","assîmes","assîtes","assirent"],
- imperatif:["assieds","asseyons","asseyez"],
+ imperatif:["assieds-toi","asseyons-nous","asseyez-vous"],
  note:"Reflexiv, also immer mit Reflexivpronomen und être: je m'assieds, nous nous asseyons, elle s'est assise; Imperativ assieds-toi, asseyons-nous, asseyez-vous. Daneben existiert die umgangssprachlichere Variante mit o: je m'assois, il s'assoit, nous nous assoyons, Futur je m'assoirai. Achtung: je suis assis(e) heißt ich sitze (Zustand)."},
 
 {inf:"plaire", de:"gefallen", group:"3. Gruppe", aux:"avoir", pp:"plu", ppAccord:false, ger:"plaisant",

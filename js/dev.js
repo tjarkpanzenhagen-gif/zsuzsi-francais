@@ -240,7 +240,7 @@ window.VIEWS.dev = function(host, nav){
   const res = el("div", { class:"stack", style:"gap:4px; margin-top:8px" });
   function pruefen(){
     res.innerHTML = "";
-    const f = (window.VIEWS.schreiben && window.VIEWS.schreiben.pruefe) ? window.VIEWS.schreiben.pruefe(ta.value) : [];
+    const f = window.KORREKTUR.pruefe(ta.value);
     res.appendChild(el("p", { class:"tiny muted", text: f.length + " Treffer" }));
     f.forEach(x=>res.appendChild(el("p", { class:"small", html:"<b>"+esc(x.art)+"</b>: <s>"+esc(x.falsch)+"</s> → "+esc(x.richtig) })));
   }
