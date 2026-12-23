@@ -24,8 +24,8 @@ zusätzlich in der Cloud gesichert, damit iPhone, iPad und Computer denselben St
   Dienst LanguageTool (kostenlos, ohne Anmeldung); ohne Internet bleibt die eigene Prüfung: fehlende oder falsche Akzente, œ, Großschreibung
   am Satzanfang, klein geschriebene Wochentage und Monate, Apostroph-Pflicht (je ai → j'ai),
   à le / de le → au / du und das Satzzeichen am Ende. Fehler werden im Text markiert und lassen
-  sich mit einem Tipp übernehmen. Angefangene Texte bleiben als Entwurf auf dem Gerät,
-  fertige werden gespeichert und lassen sich weiterschreiben.
+  sich mit einem Tipp übernehmen. Angefangene und fertige Texte bleiben nur auf dem
+  Gerät und lassen sich weiterschreiben; abgeglichen werden bloß Datum und Wortzahl.
 - **Wörter antippen**: in Lesetexten und Hördialogen jedes Wort antippen, Bedeutung und Aussprache
   sehen und mit „Auf meinen Stapel“ zum Lernen vormerken
 - **Eigene Vokabelliste**, Wiederholungssystem nach SM-2, Fortschrittsseite

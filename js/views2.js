@@ -670,14 +670,14 @@ V.schreiben = function(host, nav, arg, blockKey){
     ta.value = entwurf(t.id);
     ta.addEventListener("input", ()=>{ upd(); entwurf(t.id, ta.value); }); upd();
     wrap.appendChild(card([ ta, UI.accentBar(ta), count ]));
-    const frueher = (S.writing.done || {})[t.id];
-    if(frueher && frueher.text) wrap.appendChild(el("details",{class:"acc"},[
-      el("summary",{text:"Dein Text vom "+NC.deDate(frueher.date)}),
+    const fertig = entwurf("fertig:"+t.id);
+    if(fertig) wrap.appendChild(el("details",{class:"acc"},[
+      el("summary",{text:"Dein fertiger Text"}),
       el("div",{class:"body"},[
-        el("p",{class:"fr",style:"white-space:pre-wrap",text:frueher.text}),
+        el("p",{class:"fr",style:"white-space:pre-wrap",text:fertig}),
         el("div",{class:"row"},[ btn("Daran weiterschreiben",{cls:"btn sm",icon:"pen",onclick:()=>{
           if(ta.value.trim() && !window.confirm("Dein angefangener Text oben wird dabei ersetzt. Weiter?")) return;
-          ta.value = frueher.text; ta.dispatchEvent(new Event("input")); ta.focus();
+          ta.value = fertig; ta.dispatchEvent(new Event("input")); ta.focus();
         }}) ])
       ])
     ]));
@@ -812,8 +812,10 @@ V.schreiben = function(host, nav, arg, blockKey){
     if(!txt) return leer(out);
     S.writing.count = (S.writing.count||0) + 1;
     S.writing.done = S.writing.done || {};
-    S.writing.done[t.id] = { date:NC.today(), words: txt.split(/\s+/).length, text: txt };
-    entwurf(t.id, "");
+    S.writing.done[t.id] = { date:NC.today(), words: txt.split(/\s+/).length };
+    /* der Text selbst bleibt auf dem Geraet: S geht in die Cloud, geschuetzt nur durch den kurzen Code */
+    entwurf("fertig:"+t.id, txt);
+    if(entwurf("fertig:"+t.id) === txt) entwurf(t.id, "");   /* Speicher voll: Entwurf behalten */
     NC.logAnswer("Schreiben", true);
     NC.save();
     if(blockKey) NC.finishBlock(blockKey);
