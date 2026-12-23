@@ -225,7 +225,7 @@ function eckeSheet(){
     /* Erklaerung */
     const wie = el("details", { class:"small" });
     wie.appendChild(el("summary", { class:"muted", style:"cursor:pointer", text:"So funktioniert's" }));
-    const ul = el("ul", { style:"margin:8px 0 0 18px; display:grid; gap:5px" });
+    const ul = el("ul", { style:"display:grid; gap:5px" });
     [ "Schaffst du dein Tagesziel (" + futter.ziel() + " Minuten oder die ganze Einheit), verdienst du ein Leckerli. Geben musst du es Zsuzsi selbst – einfach antippen.",
       "Jeder Tag mit Leckerli verlängert deine Reihe 🔥.",
       "Mal einen oder zwei Tage verpasst? Am Tag danach (oder dem Tag darauf) kannst du sie nachholen: erst dein Tagesziel, dann je verpasstem Tag " + futter.halbziel() + " Minuten mehr. So bleibt deine Reihe ganz.",
@@ -271,7 +271,7 @@ function meldung(l){
       : "Tagesziel geschafft, " + NC.vorname() + "! Zsuzsi wartet auf ihr Leckerli." }));
   t.appendChild(btn("Füttern", { cls:"btn sm primary", onclick:()=>{ t.remove(); fuetternSheet(); } }));
   t.appendChild(btn("", { cls:"btn sm ghost", icon:"x", aria:"Später", onclick:()=>t.remove() }));
-  document.body.appendChild(t);
+  window.UI.toast(t);
   setTimeout(()=>{ if(t.isConnected) t.classList.add("weg"); }, 14000);
   setTimeout(()=>{ if(t.isConnected) t.remove(); }, 14600);
 }
@@ -286,7 +286,7 @@ function doseHinweis(tage){
       ? "Zsuzsi hat sich für " + tage + " " + NC.plural(tage, "Tag", "Tage") + " aus der Vorratsdose bedient. Den Rest kannst du heute nachholen, " + NC.vorname() + "!"
       : (tage > 1 ? "Die letzten " + tage + " Tage" : "Gestern") + " hat es nicht geklappt – Zsuzsi hat sich aus der Vorratsdose bedient. Deine Reihe bleibt, " + NC.vorname() + "!" }));
   t.appendChild(btn("", { cls:"btn sm ghost", icon:"x", aria:"Schließen", onclick:()=>t.remove() }));
-  document.body.appendChild(t);
+  window.UI.toast(t);
   setTimeout(()=>{ if(t.isConnected) t.remove(); }, 12000);
 }
 
@@ -298,7 +298,7 @@ function regelnHinweis(tage, jetzt){
     text: "Zsuzsis Vorratsdose füllt sich jetzt schon ab dem 3. Tag – und hat nachträglich " + tage + " " + NC.plural(tage, "verpassten Tag", "verpasste Tage")
       + (jetzt ? " und " + (jetzt > 1 ? "die letzten " + jetzt + " Tage" : "gestern") : "") + " überbrückt. Deine Reihe: 🔥 " + futter.reiheGerettet() + "." }));
   t.appendChild(btn("", { cls:"btn sm ghost", icon:"x", aria:"Schließen", onclick:()=>t.remove() }));
-  document.body.appendChild(t);
+  window.UI.toast(t);
   setTimeout(()=>{ if(t.isConnected) t.remove(); }, 14000);
 }
 

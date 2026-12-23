@@ -47,7 +47,7 @@ window.VERBS2 = [
  subj:["mange","manges","mange","mangions","mangiez","mangent"],
  passeSimple:["mangeai","mangeas","mangea","mangeâmes","mangeâtes","mangèrent"],
  imperatif:["mange","mangeons","mangez"],
- note:"Vor a und o wird ein e eingeschoben, damit g weich bleibt: nous mangeons, je mangeais, mais nous mangions."},
+ note:"Vor a und o wird ein e eingeschoben, damit g weich bleibt: nous mangeons, je mangeais, aber nous mangions."},
 
 {inf:"commencer", de:"anfangen, beginnen", group:"1. Gruppe (-er)", aux:"avoir", pp:"commencé", ppAccord:false, ger:"commençant",
  present:["commence","commences","commence","commençons","commencez","commencent"],
@@ -57,7 +57,7 @@ window.VERBS2 = [
  subj:["commence","commences","commence","commencions","commenciez","commencent"],
  passeSimple:["commençai","commenças","commença","commençâmes","commençâtes","commencèrent"],
  imperatif:["commence","commençons","commencez"],
- note:"Vor a und o wird c zu ç: nous commençons, je commençais, mais nous commencions. Rektion: commencer À faire qc, commencer PAR qc."},
+ note:"Vor a und o wird c zu ç: nous commençons, je commençais, aber nous commencions. Rektion: commencer À faire qc, commencer PAR qc."},
 
 {inf:"acheter", de:"kaufen", group:"1. Gruppe (-er)", aux:"avoir", pp:"acheté", ppAccord:false, ger:"achetant",
  present:["achète","achètes","achète","achetons","achetez","achètent"],
@@ -309,7 +309,7 @@ window.VERBS2 = [
  imperatif:["arrive","arrivons","arrivez"],
  note:"Regelmäßig wie parler, aber passé composé mit être und Angleichung: elle est arrivée. arriver À faire qc = es schaffen, etwas zu tun; il arrive que + subjonctif."},
 
-{inf:"se lever", de:"aufstehen, sich erheben", group:"1. Gruppe (-er)", aux:"être", pp:"levé", ppAccord:true, ger:"levant",
+{inf:"se lever", de:"aufstehen, sich erheben", group:"1. Gruppe (-er)", aux:"être", pp:"levé", ppAccord:true, ger:"se levant",
  present:["lève","lèves","lève","levons","levez","lèvent"],
  imparfait:["levais","levais","levait","levions","leviez","levaient"],
  futur:["lèverai","lèveras","lèvera","lèverons","lèverez","lèveront"],

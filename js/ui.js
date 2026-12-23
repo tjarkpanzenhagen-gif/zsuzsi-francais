@@ -99,24 +99,26 @@ function speakBtn(text, label){
 let sheetOpen = null;
 function sheet(title, kids, opts){
   closeSheet();
-  opts = opts || {};
-  const panel = el("div", { class:"panel" });
+  const panel = el("div", { class:"panel", tabindex:"-1" });
   const head = el("div", { class:"row" }, [ el("h2", { text:title }), el("div", { class:"spacer" }),
       btn("", { cls:"btn sm ghost", icon:"x", aria:"Schließen", onclick:closeSheet }) ]);
   panel.appendChild(head);
   (Array.isArray(kids)?kids:[kids]).forEach(k=>k&&panel.appendChild(k));
-  const back = el("div", { class:"sheet", onclick:(e)=>{ if(e.target===back) closeSheet(); } }, [panel]);
+  const back = el("dialog", { class:"sheet", "aria-label":title, onclick:(e)=>{ if(e.target===back) closeSheet(); } }, [panel]);
+  back.addEventListener("cancel", (e)=>{ if(e.target !== back) return; e.preventDefault(); closeSheet(); });
   document.body.appendChild(back);
   sheetOpen = back;
-  const esckey = (e)=>{ if(e.key==="Escape") closeSheet(); };
-  back._esc = esckey; document.addEventListener("keydown", esckey);
-  const f = panel.querySelector("input,textarea,button");
-  if(f && !opts.noFocus) setTimeout(()=>f.focus(), 40);
+  document.querySelectorAll(".toast").forEach(toast);
+  back.showModal();
+  ((!(opts && opts.noFocus) && panel.querySelector("input,textarea")) || panel).focus();
   return back;
 }
 function closeSheet(){
-  if(sheetOpen){ document.removeEventListener("keydown", sheetOpen._esc); sheetOpen.remove(); sheetOpen = null; }
+  const d = sheetOpen;
+  if(d){ sheetOpen = null; d.querySelectorAll(".toast").forEach(toast); d.close(); d.remove(); }
 }
+/* Meldung unten; ein offener Dialog verdeckt alles ausserhalb, deshalb gehoert sie dann hinein */
+function toast(t){ (sheetOpen || document.body).appendChild(t); }
 
 /* ---------- Akzent-Tastatur ---------- */
 const ACCENTS = ["é","è","ê","ë","à","â","î","ï","ô","ö","û","ù","ü","ç","œ","«","»"];
@@ -147,11 +149,16 @@ function renderQ(text){
 }
 
 /* ---------- Übungsmotor ----------
-   items: [{type:"choice"|"fill"|"translate"|"transform"|"info", q, options, a, hint, why, skill, srsId, speak}]
-   opts:  {title, onDone(res), skill, autoNext}
+   items: [{type:"choice"|"translate"|"self", q, options, a, hint, why, skill, srsId, speak, probe}]
+          probe: neues Wort zum Kennenlernen – Raten ist erlaubt und zaehlt nicht
+   opts:  {onDone(res), skill, wiederholen}
+          wiederholen: Falsches kommt am Ende der Runde noch einmal (hoechstens zweimal);
+          gewertet wird nur die erste Antwort
 */
 function Runner(host, items, opts){
   opts = opts || {};
+  items = items.slice();
+  const gewertet = items.filter(x=>!x.probe).length;
   let i = 0, correct = 0, results = [];
   const prog = el("div", { class:"progressline" });
   const slot = el("div", { class:"stack" });
@@ -166,21 +173,30 @@ function Runner(host, items, opts){
     });
   }
   function finish(){
-    const res = { correct, total: items.length, pct: items.length ? correct/items.length : 0 };
+    document.removeEventListener("keydown", tasten);
+    const res = { correct, total: gewertet, pct: gewertet ? correct/gewertet : 0 };
     slot.innerHTML = "";
     const good = res.pct >= .8, ok = res.pct >= .6;
     slot.appendChild(card([
-      mascot(good ? NC.anrede("Das saß, {name}! <strong>"+correct+" von "+items.length+"</strong> richtig. Ich bin stolz auf dich.")
-             : ok ? NC.anrede("Solide, {name}: <strong>"+correct+" von "+items.length+"</strong>. Die wackeligen hole ich dir bald wieder.")
-             : NC.anrede("<strong>"+correct+" von "+items.length+"</strong> – kein Problem, {name}. Die schweren lege ich dir bald noch einmal vor, dann sitzen sie."),
+      mascot(good ? NC.anrede("Das saß, {name}! <strong>"+correct+" von "+gewertet+"</strong> auf Anhieb richtig. Ich bin stolz auf dich.")
+             : ok ? NC.anrede("Solide, {name}: <strong>"+correct+" von "+gewertet+"</strong> auf Anhieb. Die wackeligen hole ich dir bald wieder.")
+             : NC.anrede("<strong>"+correct+" von "+gewertet+"</strong> auf Anhieb – kein Problem, {name}. Die schweren lege ich dir bald noch einmal vor, dann sitzen sie."),
              good ? "party" : (ok ? "happy" : "calm"), 58),
       el("div", { class:"row", style:"margin-top:14px" }, [
         btn("Fertig", { cls:"btn primary", onclick:()=>opts.onDone && opts.onDone(res) })
       ])
     ]));
-    if(opts.onDoneAuto) opts.onDoneAuto(res);
   }
   function next(){ i++; if(i >= items.length) finish(); else step(); }
+  /* Am Computer: 1–4 oder A–D waehlt eine Antwort aus */
+  function tasten(e){
+    if(!wrap.isConnected){ document.removeEventListener("keydown", tasten); return; }
+    if(e.metaKey || e.ctrlKey || e.altKey || sheetOpen || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    const k = "1234".indexOf(e.key) >= 0 ? Number(e.key) - 1 : "abcd".indexOf(e.key.toLowerCase());
+    const b = e.key.length === 1 && k >= 0 ? slot.querySelectorAll(".opt")[k] : null;
+    if(b && !b.disabled){ e.preventDefault(); b.click(); }
+  }
+  document.addEventListener("keydown", tasten);
 
   function step(){
     drawProg();
@@ -190,7 +206,7 @@ function Runner(host, items, opts){
     slot.appendChild(box);
 
     if(it.pre) box.appendChild(it.pre());
-    if(it.lead) box.appendChild(el("p", { class:"small muted", text:it.lead }));
+    if(it.lead || it.versuch) box.appendChild(el("p", { class:"small muted", text:(it.versuch ? "Noch einmal" : "") + (it.versuch && it.lead ? " · " : "") + (it.lead || "") }));
     box.appendChild(renderQ(it.q));
 
     const after = el("div", { class:"stack", style:"margin-top:14px" });
@@ -203,11 +219,18 @@ function Runner(host, items, opts){
                               : check(userText, it.a, { strict: S.settings.strictAccents });
       const good = r.verdict === "ok";
       const part = NC.verdictPartial(r.verdict);
-      results[i] = good;
-      if(good) correct++;
-      if(it.skill || opts.skill) NC.logAnswer(it.skill || opts.skill, good);
-      if(it.srsId) NC.srs.grade(it.srsId, good ? (it.easy?5:4) : (part ? 3 : 0));
-      if(it.onAnswer) it.onAnswer(good, r, userText);
+      /* andere richtige Uebersetzung als das Wort, um das es geht */
+      const anderes = good && it.srsId && it.a.length > 1 && NC.stripPunct(r.best) !== NC.stripPunct(it.a[0]);
+      results[i] = good || !!it.probe;
+      if(it.versuch){
+        if(good && it.srsId) NC.srs.grade(it.srsId, 4);   /* jetzt gewusst: morgen wieder statt heute */
+      }else if(!it.probe){
+        if(good) correct++;
+        if(it.skill || opts.skill) NC.logAnswer(it.skill || opts.skill, good);
+        if(it.srsId) NC.srs.grade(it.srsId, good && !anderes ? 4 : (good || part ? 3 : 0));
+        if(it.onAnswer) it.onAnswer(good, r, userText);
+      }
+      if(opts.wiederholen && !good && !it.probe && (it.versuch || 0) < 2) items.push(Object.assign({}, it, { versuch:(it.versuch || 0) + 1 }));
 
       if(nodes){
         nodes.forEach(n=>{ n.disabled = true;
@@ -217,13 +240,15 @@ function Runner(host, items, opts){
         });
       }
       after.innerHTML = "";
-      const vcls = good ? "ok" : (part ? "near" : "no");
+      const vcls = good ? "ok" : (part || it.probe || r.verdict === "article" ? "near" : "no");
       const title = good ? NC.pick(["Richtig", "Richtig, "+NC.vorname()+"!", "Genau so.", "Super, "+NC.vorname()+"!", "Bravo !", "Sitzt."])
-                 : (r.verdict==="accent" ? "Fast, "+NC.vorname()+" – nur die Akzente"
+                 : it.probe ? "Neu für dich – das bedeutet es"
+                 : (r.verdict==="article" ? "Das Wort stimmt, der Artikel noch nicht"
+                 : r.verdict==="accent" ? "Fast, "+NC.vorname()+" – nur die Akzente"
                  : r.verdict==="case" ? "Fast – Groß- und Kleinschreibung"
                  : r.verdict==="near" ? "Knapp daneben" : "Noch nicht – schau mal");
-      const v = el("div", { class:"verdict "+vcls });
-      const vh = el("div", { class:"vh" }); vh.innerHTML = icon(good?"check":"x",17) + "<span>"+esc(title)+"</span>";
+      const v = el("div", { class:"verdict "+vcls, role:"status" });
+      const vh = el("div", { class:"vh" }); vh.innerHTML = icon(good ? "check" : it.probe ? "bulb" : "x",17) + "<span>"+esc(title)+"</span>";
       v.appendChild(vh);
       if(!good){
         if(userText && r.best && NC.stripPunct(userText) !== NC.stripPunct(r.best)){
@@ -235,18 +260,19 @@ function Runner(host, items, opts){
         }
         if(it.a && it.a.length>1) v.appendChild(el("div", { class:"tiny muted", text:"Auch richtig: "+it.a.slice(1).join(" · ") }));
       }
+      if(anderes) v.appendChild(el("div", { class:"small", text:"Geht auch. Hier übst du: "+it.a[0] }));
       if(r.note && !good) v.appendChild(el("div", { class:"tiny", text:r.note }));
       if(it.why) v.appendChild(el("div", { class:"small", text:it.why }));
       after.appendChild(v);
       const row = el("div", { class:"row" });
       const sol = (it.speak || r.best || "");
       if(sol && speech.available()) row.appendChild(speakBtn(sol, "Anhören"));
+      if(sol && it.srsId && S.settings.autoSpeak !== false && speech.frenchVoiceReady()) speech.say(sol);
       row.appendChild(el("div", { class:"spacer" }));
       const nb = btn(i === items.length-1 ? "Auswerten" : "Weiter", { cls:"btn primary", icon:"arrow", onclick:next });
       row.appendChild(nb);
       after.appendChild(row);
       setTimeout(()=>nb.focus(), 30);
-      if(opts.onEach) opts.onEach(good, it);
     }
 
     if(it.type === "self"){
@@ -324,7 +350,6 @@ function Runner(host, items, opts){
   }
   if(!items.length){ slot.appendChild(card([ el("p",{text:"Hier ist gerade nichts zu tun."}) ])); }
   else step();
-  return { get index(){ return i; } };
 }
 
 /* ---------- Hoeren: normal und langsam ---------- */
@@ -429,5 +454,5 @@ function pronounceBtn(text, label){
 
 window.UI = { icon, iconEl, mascot, mascotSVG, SACHE_SVG, card, h, btn, chip, lvlChip, bar, ring, banner,
               speakBtn, hearRow, pronounceSheet, pronounceBtn,
-              sheet, closeSheet, accentBar, renderQ, Runner, ACCENTS };
+              sheet, closeSheet, toast, accentBar, renderQ, Runner, ACCENTS };
 })();

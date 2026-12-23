@@ -8,7 +8,6 @@ const V = {};
 
 /* =================== START =================== */
 V.start = function(host, nav){
-  const D = window.DATA;
   const plan = NC.buildPlan();
   const wrap = el("div", { class:"wrap" });
   const due = NC.srs.dueIds(NC.allVocabIds()).length;
@@ -30,17 +29,17 @@ V.start = function(host, nav){
     "Wenn du nicht weiterkommst: Tipp holen, nicht aufgeben."
   ];
   const line = NC.anrede(prog >= 1 ? "Heute ist alles erledigt, {name}. <strong>Richtig stark.</strong> Mehr geht natürlich immer."
-    : (mins > 0 ? "Du bist schon <strong>"+mins+" Minuten</strong> dabei, {name}. Weiter so!"
+    : (mins > 0 ? "Du bist schon <strong>"+mins+" "+NC.plural(mins, "Minute", "Minuten")+"</strong> dabei, {name}. Weiter so!"
     : (streak >= 3 ? "Zsuzsi hat <strong>"+streak+" Tage</strong> in Folge ihr Leckerli bekommen. Lass sie nicht hungern, {name}!" : NC.pick(tipLines))));
 
-  wrap.appendChild(el("div", { class:"stack" }, [
-    el("div", {}, [
-      el("h1", { text: greet + name }),
-      el("p", { class:"eyebrow", style:"margin-top:7px", text: new Date().toLocaleDateString("de-DE", { weekday:"long", day:"numeric", month:"long" }) })
-    ]),
-    window.FUTTER.napfKarte(nav),
-    el("p", { class:"small muted", style:"margin-top:-4px", html: line })
+  wrap.appendChild(el("div", {}, [
+    el("p", { class:"eyebrow", text: new Date().toLocaleDateString("de-DE", { weekday:"long", day:"numeric", month:"long" }) }),
+    el("h1", { style:"margin-top:5px", text: greet + name }),
+    el("p", { class:"small muted", style:"margin-top:7px", html: line })
   ]));
+  const napf = window.FUTTER.napfKarte();
+  const leckerliWartet = NC.futter.bereit();
+  if(leckerliWartet) wrap.appendChild(napf);
 
   /* Tagesplan */
   const planCard = card([], "pop");
@@ -50,6 +49,10 @@ V.start = function(host, nav){
     el("div", { class:"spacer" }),
     ring(prog, 46, Math.round(prog*100)+"%")
   ]));
+  planCard.appendChild(el("div", { style:"margin-top:14px" }, [ nextBlock
+    ? btn((prog > 0 ? "Weiter: " : "Los geht's: ")+NC.BLOCK_DEFS[nextBlock.k].label, { cls:"btn primary block", icon:"play",
+        onclick:()=>{ const d=NC.BLOCK_DEFS[nextBlock.k]; nav(d.mode, d.arg, nextBlock.k); } })
+    : btn("Freies Üben", { cls:"btn block", icon:"play", onclick:()=>nav("vokabeln","mix") }) ]));
   const list = el("div", { class:"timeline", style:"margin-top:16px" });
   plan.blocks.forEach(b=>{
     const def = NC.BLOCK_DEFS[b.k];
@@ -67,17 +70,8 @@ V.start = function(host, nav){
     list.appendChild(row);
   });
   planCard.appendChild(list);
-  if(nextBlock){
-    planCard.appendChild(el("div", { class:"row", style:"margin-top:14px" }, [
-      btn("Los geht's: "+NC.BLOCK_DEFS[nextBlock.k].label, { cls:"btn primary block", icon:"play",
-          onclick:()=>{ const d=NC.BLOCK_DEFS[nextBlock.k]; nav(d.mode, d.arg, nextBlock.k); } })
-    ]));
-  }else{
-    planCard.appendChild(el("div", { class:"row", style:"margin-top:14px" }, [
-      btn("Freies Üben", { cls:"btn block", icon:"play", onclick:()=>nav("vokabeln","mix") })
-    ]));
-  }
   wrap.appendChild(planCard);
+  if(!leckerliWartet) wrap.appendChild(napf);
 
   /* Zahlen */
   const g = NC.goalProgress();
@@ -114,21 +108,27 @@ V.start = function(host, nav){
               text:(nachholbar.length ? "⏳ = heute noch nachholbar, dann sind es wieder "+NC.futter.reiheGerettet()+" Tage. " : "")+"Mit Leckerli = Zsuzsi wurde gefüttert. Rekord: "+NC.futter.beste()+" "+NC.plural(NC.futter.beste(),"Tag","Tage")+" · insgesamt "+Math.round(S.stats.minutes)+" "+NC.plural(Math.round(S.stats.minutes),"Minute","Minuten")+" gelernt" })
   ], "flat"));
 
-  /* Schnellzugriff */
-  wrap.appendChild(el("div", {}, [
-    el("h3", { style:"margin-bottom:9px", text:"Direkt üben" }),
+  host.appendChild(wrap);
+};
+
+/* =================== ÜBEN =================== */
+V.ueben = function(host, nav){
+  const D = window.DATA;
+  const fertig = (stand, alle)=>alle.filter(x=>(stand[x.id] || {}).done).length + " von " + alle.length;
+  const texte = S.writing.count || 0;
+  host.appendChild(el("div", { class:"wrap" }, [
+    el("div", {}, [ el("h1", { text:"Üben" }),
+      el("p", { class:"small muted", style:"margin-top:7px", text:"Worauf hast du gerade Lust? Alles hier zählt für dein Tagesziel." }) ]),
     el("div", { class:"grid2" }, [
-      quick("Vokabeln", "book", "Karteikarten mit Artikel und Plural", ()=>nav("vokabeln")),
-      quick("Grammatik", "grid", D.grammar.length+" Lektionen mit Übungen", ()=>nav("grammatik")),
+      quick("Hören", "ear", fertig(S.listening, D.listening)+" Dialogen", ()=>nav("hoeren")),
+      quick("Lesen", "text", fertig(S.texts, D.texts)+" Texten", ()=>nav("lesen")),
+      quick("Sprechen", "chat", fertig(S.roleplays, D.roleplays)+" Gesprächen", ()=>nav("sprechen")),
+      quick("Schreiben", "pen", texte+" "+NC.plural(texte, "Text", "Texte")+" geschrieben", ()=>nav("schreiben")),
       quick("Konjugation", "swap", D.verbs.length+" Verben in allen Zeiten", ()=>nav("konjugation")),
-      quick("Hören", "ear", D.listening.length+" Dialoge zum Anhören", ()=>nav("hoeren")),
-      quick("Lesen", "text", D.texts.length+" Texte mit Aufgaben", ()=>nav("lesen")),
-      quick("Sprechen", "chat", D.roleplays.length+" Rollenspiele", ()=>nav("sprechen")),
-      quick("Schreiben", "pen", "Aufsätze und Korrektur", ()=>nav("schreiben")),
-      quick("Eigene Wörter", "plus", (S.own.length||0)+" in deiner Liste", ()=>nav("eigene"))
+      quick("Eigene Wörter", "plus", S.own.length+" in deiner Liste", ()=>nav("eigene")),
+      quick("Tipps & Fallen", "bulb", D.phrases.length+" typische Fehler", ()=>nav("tipps"))
     ])
   ]));
-  host.appendChild(wrap);
 };
 function quick(title, ic, sub, onclick){
   const b = el("button", { class:"tile", type:"button", onclick });
@@ -140,65 +140,55 @@ function quick(title, ic, sub, onclick){
 }
 
 /* =================== VOKABELN =================== */
-function vocabLabel(v){ return v.fr; }
-function articleOptions(v){
-  return v.g === "f" ? ["la","le"] : ["le","la"];
+/* "der Tag, die Tageszeit (morgens)" -> ["der tag", "die tageszeit"] */
+function bedeutungen(de){ return de.toLowerCase().replace(/\(.*?\)/g, "").split(/[,;/]/).map(x=>x.trim()).filter(x=>x && x !== "dass"); }
+function gleichbedeutend(v, x){ const t = bedeutungen(v.de); return bedeutungen(x.de).some(d=>t.includes(d)); }
+/* v zuerst, dann andere Woerter mit derselben Bedeutung (le jour / la journée): die sind auch richtig */
+function richtigeAntworten(v){
+  return [ v.fr ].concat(window.DATA.vocab.filter(x=>x.pos === v.pos && x.id !== v.id && gleichbedeutend(v, x)).map(x=>x.fr));
 }
-function cardsFor(v, opts){
-  opts = opts || {};
-  const items = [];
+function bedeutungWaehlen(v, mehr){
+  const pool = window.DATA.vocab.filter(x=>x.pos === v.pos && x.id !== v.id && !gleichbedeutend(v, x));
+  return Object.assign({
+    type:"choice", lead:"Was heißt das?", q:v.fr,
+    options:[ v.de ].concat(NC.sample(pool, 3).map(x=>x.de)), a:[ v.de ],
+    skill:"Wortschatz", srsId:v.id, speak:v.fr, why: beispiel(v)
+  }, mehr);
+}
+function beispiel(v){ return v.ex ? v.ex + (v.exDe ? " – " + v.exDe : "") : ""; }
+/* neues Wort: erst raten und kennenlernen, gewertet wird erst das Schreiben danach */
+function kennenlernen(v){
+  return bedeutungWaehlen(v, {
+    lead:"Neues Wort – rate ruhig, das zählt noch nicht", probe:true, srsId:null,
+    q: v.fr + (v.pos === "nom" && v.pl ? "  (Pl. les "+v.pl+")" : ""),
+    why: [ v.note, beispiel(v) ].filter(Boolean).join(" "),
+    pre: ()=> el("div", { class:"row tight", style:"margin-bottom:12px" }, [
+      lvlChip(v.lvl), chip(v.topic), chip(posLabel(v.pos)),
+      NC.speech.available() ? speakBtn(v.fr, "Anhören") : null
+    ])
+  });
+}
+function schreiben(v){
+  const nomen = v.pos === "nom";
+  return {
+    type:"translate", lead: nomen ? "Mit Artikel schreiben" : "Auf Französisch schreiben",
+    q: v.de + (v.pos === "verbe" ? "  (Infinitiv)" : ""),
+    a: richtigeAntworten(v), skill:"Wortschatz", srsId:v.id, speak:v.fr,
+    hint: nomen && v.g ? "Artikel + Wort, "+(v.g === "f" ? "weiblich" : "männlich") : v.fr.slice(0, 2)+"…",
+    why: [ v.note, beispiel(v) ].filter(Boolean).join(" ")
+  };
+}
+function wiederholen(v){
   const c = NC.srs.get(v.id);
-  const fresh = !c || c.seen < 1;
-  const D = window.DATA;
-  const pool = D.vocab.filter(x => x.pos === v.pos && x.id !== v.id);
-
-  if(fresh){
-    items.push({
-      type:"choice",
-      lead:"Neues Wort",
-      q: v.fr + (v.pos==="nom" && v.pl ? "  (Pl. les "+v.pl+")" : ""),
-      options: NC.shuffle([ v.de ].concat(NC.sample(pool, 3).map(x=>x.de))),
-      a:[ v.de ], skill:"Wortschatz", srsId:v.id, speak:v.fr,
-      why: (v.note ? v.note+" " : "") + "Beispiel: "+v.ex+" – "+v.exDe,
-      pre: ()=> el("div", { class:"stack", style:"gap:6px; margin-bottom:12px" }, [
-        el("div", { class:"row tight" }, [ lvlChip(v.lvl), chip(v.topic), chip(posLabel(v.pos)) ]),
-        el("p", { class:"small muted", text:"Präg dir das Wort ein und wähle dann die Bedeutung." }),
-        speech.availableRow(v.fr)
-      ])
-    });
-  }
-
-  const dir = (c && c.seen % 3 === 2) ? "fr2de" : "de2fr";
-  if(dir === "de2fr" || fresh){
-    const needArticle = v.pos === "nom";
-    items.push({
-      type:"translate",
-      lead: needArticle ? "Mit Artikel schreiben" : "Auf Französisch schreiben",
-      q: v.de + (v.pos==="verbe" ? "  (Infinitiv)" : ""),
-      a: [ v.fr ], skill:"Wortschatz", srsId: fresh ? null : v.id, speak:v.fr,
-      hint: needArticle ? "Artikel + Wort, "+(v.g==="f"?"weiblich":"männlich") : (v.fr.slice(0,2)+"…"),
-      why: (needArticle ? "Den Artikel immer mitlernen – er gehört zum Wort. " : "")
-           + (v.note ? v.note+" " : "") + v.ex + " – " + v.exDe
-    });
-  }else{
-    items.push({
-      type:"choice",
-      lead:"Was heißt das?",
-      q: v.fr,
-      options: NC.shuffle([ v.de ].concat(NC.sample(pool, 3).map(x=>x.de))),
-      a:[ v.de ], skill:"Wortschatz", srsId:v.id, speak:v.fr,
-      why: v.ex + " – " + v.exDe
-    });
-  }
-
-  if(v.pos === "nom" && c && c.seen >= 2 && c.seen % 4 === 0){
+  const items = [ c.seen % 3 === 2 ? bedeutungWaehlen(v) : schreiben(v) ];
+  if(v.pos === "nom" && /^(le|la) /.test(v.fr) && c.seen >= 2 && c.seen % 4 === 0){
     items.push({
       type:"choice", lead:"Welcher Artikel?", q:"___ "+v.w,
       options: ["le","la"], a:[ v.g === "f" ? "la" : "le" ], skill:"Wortschatz", speak:v.fr,
       why: "Es heißt "+v.fr+"."+(v.pl ? " Plural: les "+v.pl+"." : "")
     });
   }
-  if(v.pos === "adj" && v.fem && c && c.seen >= 2 && c.seen % 5 === 0){
+  if(v.pos === "adj" && v.fem && c.seen >= 2 && c.seen % 5 === 0){
     items.push({
       type:"translate", lead:"Weibliche Form", q:"Wie lautet die weibliche Form von « "+v.fr+" » ?",
       a:[ v.fem ], skill:"Grammatik", speak:v.fem, hint:"Meist kommt ein -e dazu.",
@@ -207,18 +197,22 @@ function cardsFor(v, opts){
   }
   return items;
 }
+/* Neue Woerter in Vierergruppen: erst alle vier kennenlernen, dann gemischt abrufen.
+   So liegen zwischen Sehen und Schreiben ein paar andere Woerter. */
+function uebungen(list){
+  const alt = [], neu = [], out = [];
+  list.forEach(v=>{ const c = NC.srs.get(v.id); (c && c.seen ? alt : neu).push(v); });
+  while(alt.length || neu.length){
+    alt.splice(0, 5).forEach(v=>out.push(...wiederholen(v)));
+    const vier = neu.splice(0, 4);
+    out.push(...vier.map(kennenlernen), ...NC.shuffle(vier).map(schreiben));
+  }
+  return out;
+}
 function posLabel(p){
   return { nom:"Nomen", verbe:"Verb", adj:"Adjektiv", adv:"Adverb", prep:"Präposition",
            conj:"Konjunktion", expr:"Wendung", pron:"Pronomen", num:"Zahlwort" }[p] || p;
 }
-/* kleine Hilfe: Hörzeile nur zeigen, wenn Sprachausgabe da ist */
-const speech = {
-  availableRow(text){
-    if(!NC.speech.available()) return null;
-    return el("div", { class:"row" }, [ speakBtn(text, "Anhören") ]);
-  }
-};
-
 V.vokabeln = function(host, nav, arg, blockKey){
   const D = window.DATA;
   const wrap = el("div", { class:"wrap" });
@@ -238,25 +232,29 @@ V.vokabeln = function(host, nav, arg, blockKey){
       ]));
       return;
     }
-    const items = [];
-    list.forEach(v => cardsFor(v).forEach(it => items.push(it)));
     wrap.innerHTML = "";
     wrap.appendChild(el("div", { class:"row" }, [
       btn("", { cls:"btn sm ghost", icon:"back", aria:"Zurück", onclick:()=>nav("vokabeln") }),
       el("div", {}, [ el("h2", { text:title }), el("p", { class:"tiny muted", text:subtitle }) ])
     ]));
     const hostR = el("div"); wrap.appendChild(hostR);
-    Runner(hostR, items, { skill:"Wortschatz", onDone:()=>{ if(blockKey) NC.finishBlock(blockKey); nav(blockKey?"start":"vokabeln"); } });
+    Runner(hostR, uebungen(list), { skill:"Wortschatz", wiederholen:true, onDone:()=>{ if(blockKey) NC.finishBlock(blockKey); nav(blockKey?"start":"vokabeln"); } });
   }
   function start(mode){
     const byId = {}; all.forEach(v=>byId[v.id]=v);
+    /* aus dem Tagesplan: so viele, wie dort stehen */
+    const block = blockKey && S.plan && S.plan.blocks.find(b=>b.k === blockKey);
+    const zahl = (sonst)=>(block && block.n) || sonst;
     if(mode === "due"){
       const d = NC.srs.dueIds(ids).map(id=>byId[id]).filter(Boolean);
-      run(d.slice(0, 22), "Wiederholen", d.length+" Wörter waren fällig");
+      d.sort((x, y)=>NC.srs.get(x.id).due < NC.srs.get(y.id).due ? -1 : 1);   /* am laengsten ueberfaellig zuerst */
+      const n = Math.min(zahl(22), d.length);
+      run(d.slice(0, n), "Wiederholen", d.length > n ? n+" von "+d.length+" fälligen Wörtern" : n+" fällige "+NC.plural(n, "Wort", "Wörter"));
     }else if(mode === "new"){
       const rank = NC.userRank();
       const fresh = all.filter(v => NC.srs.isNew(v.id) && NC.levelRank(v.lvl||"A2") <= rank+1);
-      run(NC.sample(fresh, 12), "Neue Wörter", "zwölf frische Vokabeln auf deinem Niveau");
+      const neu = NC.sample(fresh, zahl(12));
+      run(neu, "Neue Wörter", neu.length+" frische "+NC.plural(neu.length, "Vokabel", "Vokabeln")+" auf deinem Niveau");
     }else if(mode === "hard"){
       const hard = NC.srs.hardest(ids, 16).map(id=>byId[id]).filter(Boolean);
       run(hard, "Schwere Wörter", "die, die dir bisher am wenigsten geblieben sind");
@@ -384,11 +382,7 @@ V.eigene = function(host, nav){
     function add(){
       const f = NC.unify(fr.value), d = de.value.trim();
       if(!f || !d){ msg.textContent = "Französisch und Deutsch müssen beide ausgefüllt sein."; return; }
-      const id = "own"+Date.now().toString(36);
-      S.own.push({ id, fr:f, w:f.replace(/^(le |la |l'|les |un |une )/i,""), de:d, pos:posSel.value,
-                   g: gSel.value || null, pl:null, fem:null, lvl:"A2", topic:"Eigene Wörter",
-                   ex: ex.value.trim() || "", exDe:"" , note:null });
-      NC.save();
+      NC.wortAnlegen({ fr:f, de:d, pos:posSel.value, g:gSel.value, ex:ex.value.trim() });
       fr.value = de.value = ex.value = ""; msg.textContent = "Gespeichert.";
       draw();
     }
@@ -460,7 +454,7 @@ V.grammatik = function(host, nav, arg, blockKey){
         skill:"Grammatik", speak: ex.a && ex.a[0],
         placeholder: ex.type === "translate" ? "Satz auf Französisch" : "Antwort"
       }));
-      Runner(body, items, { skill:"Grammatik", onDone:(res)=>{
+      Runner(body, items, { skill:"Grammatik", wiederholen:true, onDone:(res)=>{
         const s = S.grammar[g.id] || { attempts:0, correct:0, mastery:0 };
         s.attempts += res.total; s.correct += res.correct;
         s.mastery = Math.max(0, Math.min(1, (s.mastery||0)*0.55 + res.pct*0.45));
@@ -553,9 +547,19 @@ const TENSES = [
 ];
 const PRONS = ["je","tu","il / elle","nous","vous","ils / elles"];
 const PRON_RAW = ["je","tu","il","nous","vous","ils"];
+const REFLEXIV = ["me","te","se","nous","vous","se"];
 function elide(p, form){
-  if(p === "je" && /^[aeiouéèêh]/i.test(form)) return "j'";
+  if(/^(je|me|te|se)$/.test(p) && /^[aeiouéèêh]/i.test(form)) return p[0] + "'";
   return p + " ";
+}
+/* se lever -> me lève, sonst die Form selbst */
+function mitReflexiv(v, forms, i){ return (/^(se |s')/.test(v.inf) ? elide(REFLEXIV[i], forms[i]) : "") + forms[i]; }
+function mitPerson(v, forms, i){ const f = mitReflexiv(v, forms, i); return elide(PRON_RAW[i], f) + f; }
+/* was als richtig gilt: mit und ohne Reflexivpronomen, essaie und essaye */
+function verbAntworten(v, forms, i){
+  const a = [ mitReflexiv(v, forms, i), forms[i] ], stamm = v.inf.slice(0, -3);   /* essayer -> essa */
+  if(/ayer$/.test(v.inf) && forms[i].startsWith(stamm + "ie")) a.push(stamm + "y" + forms[i].slice(stamm.length + 1));
+  return Array.from(new Set(a));
 }
 V.konjugation = function(host, nav, arg, blockKey){
   const D = window.DATA;
@@ -574,11 +578,11 @@ V.konjugation = function(host, nav, arg, blockKey){
             type:"translate",
             lead: t.label + " · " + v.inf + " (" + v.de + ")",
             q: PRONS[i] + " ___",
-            a: [ forms[i] ],
+            a: verbAntworten(v, forms, i),
             hint: forms[i].slice(0, Math.max(1, Math.ceil(forms[i].length/3))) + "…",
-            why: v.inf + " im " + t.label + ": " + PRONS.map((p,k)=>forms[k] ? elide(PRON_RAW[k], forms[k]) + forms[k] : "–").join(" · "),
-            skill:"Grammatik", srsId:"cj:"+v.inf+":"+t.k+":"+i, speak: elide(PRON_RAW[i], forms[i]) + forms[i],
-            placeholder:"nur die Verbform"
+            why: v.inf + " im " + t.label + ": " + PRONS.map((p,k)=>forms[k] ? mitPerson(v, forms, k) : "–").join(" · "),
+            skill:"Grammatik", srsId:"cj:"+v.inf+":"+t.k+":"+i, speak: mitPerson(v, forms, i),
+            placeholder: /^(se |s')/.test(v.inf) ? "Reflexivpronomen + Verbform" : "nur die Verbform"
           });
         });
       });
@@ -589,7 +593,7 @@ V.konjugation = function(host, nav, arg, blockKey){
       el("h2", { text:title })
     ]));
     const hostR = el("div"); wrap.appendChild(hostR);
-    Runner(hostR, NC.shuffle(items).slice(0, 16), { skill:"Grammatik", onDone:()=>{
+    Runner(hostR, NC.shuffle(items).slice(0, 16), { skill:"Grammatik", wiederholen:true, onDone:()=>{
       if(blockKey) NC.finishBlock(blockKey);
       nav(blockKey ? "start" : "konjugation");
     }});
@@ -610,13 +614,13 @@ V.konjugation = function(host, nav, arg, blockKey){
         if(!forms[i]) return;
         const tr = el("tr");
         tr.appendChild(el("td", { style:"width:38%; color:var(--muted)", text:p }));
-        tr.appendChild(el("td", { class:"fr", text: forms[i] }));
+        tr.appendChild(el("td", { class:"fr", text: mitReflexiv(v, forms, i) }));
         tbody.appendChild(tr);
       });
       tb.appendChild(tbody); w.appendChild(tb);
       body.appendChild(el("div", {}, [
         el("div", { class:"row" }, [ el("h4", { text:t.label }), el("span", { class:"tiny muted", text:t.de }), el("div",{class:"spacer"}),
-          NC.speech.available() ? speakBtn(PRONS.map((p,k)=>forms[k]?elide(PRON_RAW[k],forms[k])+forms[k]:"").filter(Boolean).join(", ")) : null ].filter(Boolean)),
+          NC.speech.available() ? speakBtn(PRONS.map((p,k)=>forms[k]?mitPerson(v, forms, k):"").filter(Boolean).join(", ")) : null ].filter(Boolean)),
         w
       ]));
     });

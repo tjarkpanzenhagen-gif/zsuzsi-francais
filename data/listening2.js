@@ -394,7 +394,7 @@ window.LISTENING2 = [
    {sp:"Madame Roussel", fr:"Gratuite, d'accord, mais jusqu'à quelle heure ?", de:"Kostenlos, gut, aber bis wie viel Uhr?"},
    {sp:"Monsieur Garnier", fr:"Jusqu'à vingt-deux heures, et même minuit le samedi.", de:"Bis zweiundzwanzig Uhr, samstags sogar bis Mitternacht."},
    {sp:"Madame Roussel", fr:"Bon. Si c'est vraiment le cas, je suis prête à essayer. Mais je demande une évaluation après un an, avec les commerçants.", de:"Na gut. Wenn das wirklich so ist, bin ich bereit, es zu versuchen. Aber ich verlange eine Auswertung nach einem Jahr, gemeinsam mit den Geschäftsleuten."},
-   {sp:"Monsieur Garnier", fr:"C'est tout à fait raisonnable. Nous organiserons un bilan public en septembre prochain.", de:"Das ist völlig vernünftig. Wir werden im nächsten September eine öffentliche Bilanz ziehen."},
+   {sp:"Monsieur Garnier", fr:"C'est tout à fait raisonnable. Nous organiserons un bilan public au bout d'un an, en septembre de l'année suivante.", de:"Das ist völlig vernünftig. Wir werden nach einem Jahr, im September des Folgejahres, eine öffentliche Bilanz ziehen."},
    {sp:"Animatrice", fr:"Voilà donc un compromis possible. Merci à tous les deux.", de:"Da zeichnet sich also ein Kompromiss ab. Vielen Dank an Sie beide."}
  ],
  questions:[

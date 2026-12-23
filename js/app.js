@@ -140,7 +140,7 @@ function onboarding(host, nav){
         el("h1",{text:"Bonjour "+NC.vorname()+", ich bin Zsuzsi"}),
         el("p",{class:"muted",style:"max-width:46ch; margin:0 auto",
           text:"Ich bin nur für dich da, "+NC.vorname()+": Ich bringe dich von deinem jetzigen Französisch bis dahin, wo du zum Start deines Lehramtsstudiums stehen willst. Hören, Sprechen, Lesen, Schreiben, Grammatik und Wortschatz – ich merke mir, was noch wackelt. Und ab und zu hätte ich gern ein Leckerli."}),
-        el("div",{class:"grid3",style:"margin-top:8px; grid-template-columns:repeat(3,1fr)"},[
+        el("div",{class:"grid3",style:"margin-top:8px"},[
           mini(String(window.DATA.vocab.length), "Vokabeln"),
           mini(String(window.DATA.grammar.length), "Grammatikthemen"),
           mini(String(window.DATA.texts.length + window.DATA.listening.length), "Texte & Dialoge")
@@ -238,13 +238,14 @@ const NAV = [
   { k:"start",         label:"Start",       icon:"home",     tab:true },
   { k:"vokabeln",      label:"Vokabeln",    icon:"book",     tab:true },
   { k:"grammatik",     label:"Grammatik",   icon:"grid",     tab:true },
-  { k:"konjugation",   label:"Konjugation", icon:"swap" },
-  { k:"hoeren",        label:"Hören",       icon:"ear" },
-  { k:"lesen",         label:"Lesen",       icon:"text" },
-  { k:"sprechen",      label:"Sprechen",    icon:"chat",     tab:true },
-  { k:"schreiben",     label:"Schreiben",   icon:"pen" },
-  { k:"eigene",        label:"Eigene Wörter", icon:"plus" },
-  { k:"tipps",         label:"Tipps & Fallen", icon:"bulb" },
+  { k:"ueben",         label:"Üben",        icon:"target",   tab:true },
+  { k:"konjugation",   label:"Konjugation", icon:"swap",     unter:"ueben" },
+  { k:"hoeren",        label:"Hören",       icon:"ear",      unter:"ueben" },
+  { k:"lesen",         label:"Lesen",       icon:"text",     unter:"ueben" },
+  { k:"sprechen",      label:"Sprechen",    icon:"chat",     unter:"ueben" },
+  { k:"schreiben",     label:"Schreiben",   icon:"pen",      unter:"ueben" },
+  { k:"eigene",        label:"Eigene Wörter", icon:"plus",   unter:"ueben" },
+  { k:"tipps",         label:"Tipps & Fallen", icon:"bulb",  unter:"ueben" },
   { k:"fortschritt",   label:"Fortschritt", icon:"chart",    tab:true },
   { k:"einstellungen", label:"Einstellungen", icon:"settings" },
   { k:"dev",           label:"Entwickler", icon:"settings" }      /* versteckt: nur ueber #dev */
@@ -257,8 +258,9 @@ function render(view, arg, blockKey){
   NC.speech.stop();
   main.innerHTML = "";
   current = view;
+  const unter = (NAV.find(n=>n.k===view) || {}).unter;
   document.querySelectorAll("[data-nav]").forEach(b=>{
-    if(b.dataset.nav === view) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current");
+    if(b.dataset.nav === view || b.dataset.nav === unter) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current");
   });
   document.body.classList.toggle("onboarding", view === "einstufung");
   if(view === "einstufung"){ onboarding(main, nav); window.scrollTo(0,0); updateHeader(); return; }
@@ -413,11 +415,23 @@ function boot(){
   document.addEventListener("visibilitychange", ()=>{
     if(document.visibilityState !== "visible" || NC.today() === tagGesehen) return;
     tagGesehen = NC.today();
+    const sw = navigator.serviceWorker && navigator.serviceWorker.controller;
+    if(sw) sw.postMessage({ type:"auffrischen" });
     if(!S.profile.placed) return;
     NC.buildPlan();
     setTimeout(doseNachsehen, 2500);   /* kurz auf den Abgleich warten */
     updateHeader();
     if(current === "start" && !document.querySelector(".sheet")) render("start");
+  });
+  /* neue Fassung liegt bereit: anbieten, nicht mitten in der Übung neu laden */
+  window.addEventListener("zsuzsi:neu", ()=>{
+    if(document.getElementById("neuToast")) return;
+    const t = el("div",{class:"toast",id:"neuToast",role:"status"},[
+      el("span",{class:"small",style:"flex:1",text:"Zsuzsi hat etwas Neues gelernt."}),
+      btn("Neu laden",{cls:"btn sm primary",onclick:()=>location.reload()}),
+      btn("",{cls:"btn sm ghost",icon:"x",aria:"Später",onclick:()=>t.remove()})
+    ]);
+    window.UI.toast(t);
   });
   /* Link von einem anderen Geraet: #verbinden=<code> */
   const vh = location.hash.match(/^#verbinden=(.+)$/);
@@ -431,7 +445,7 @@ function boot(){
   /* Zusatzfunktionen nachladen und die Ansicht auffrischen, wenn sie da sind */
   Promise.all([ NC.speech.init(), NC.dict.init(), NC.ai.init() ]).then(()=>{
     if(document.querySelector(".sheet")) return;
-    if((S.profile.placed && (current === "start" || current === "sprechen")) || current === "dev") render(current);
+    if((S.profile.placed && current === "sprechen") || current === "dev") render(current);
   });
   setTimeout(()=>{ if(S.profile.placed && current === "start") updateHeader(); }, 300);
 }

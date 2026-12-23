@@ -118,6 +118,7 @@ function geaendert(dringend){
   if(!st.code && !st.aus && S.profile.placed){ einschalten(); return; }
   if(!st.code || ohneSpeicher) return;
   if(laeuft){ wartet = true; if(dringend) dringendWartet = true; return; }
+  if(timer && !dringend) return;               /* Abgleich steht schon an: den teuren Vergleich sparen */
   if(kanon(S) === letzterInhalt) return;
   if(fehler){ planen(Math.min(10 * 60 * 1000, 8000 * Math.pow(2, fehler - 1))); return; }
   if(dringend){ planen(2500, true); return; }
