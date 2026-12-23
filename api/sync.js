@@ -6,7 +6,8 @@
    GET  /api/sync?id=<sha256>          -> { state, umzug }
    POST /api/sync { id, state }        -> { state, umzug }  (hier führt der Server zusammen)
    POST /api/sync { id, umzug }        -> { state, umzug }  (neuen Code hinterlegen; der erste gewinnt)
-   POST /api/sync { id, ende: true }   -> löscht Stand und Verweis; der alte Code antwortet danach mit 410
+   POST /api/sync { id, ende: true }   -> löscht Stand und Verweis; der alte Code antwortet danach mit 410.
+                                          Eine Kopie bleibt 30 Tage im Speicher, per Schnittstelle nicht erreichbar
    Gespeichert wird in einem privaten Vercel-Blob-Speicher. */
 const { get, put, head, BlobPreconditionFailedError, BlobNotFoundError } = require("@vercel/blob");
 const { merge } = require("../js/merge.js");
@@ -84,6 +85,9 @@ async function alterStand(res, id, b, Z){
     if(b.ende === true){
       if(da.ende) return res.status(200).json({});
       if(!da.umzug) return res.status(400).json({ error: "kein-umzug" });
+      /* Löschen kann jeder, der den alten Code kennt oder errät: Der Stand bleibt deshalb 30 Tage wiederherstellbar */
+      if(da.state) await put("sync/papierkorb/" + id + ".json", JSON.stringify({ state: da.state }), Object.assign({ access: "private",
+        addRandomSuffix: false, allowOverwrite: true, contentType: "application/json", ttlDays: 30 }, Z));
       neu = { ende: true };
     }
     else if(da.ende) return res.status(410).json({ error: "umgezogen" });

@@ -19,7 +19,7 @@ const blob = {
     const da = blobs.get(p);
     if (o.ifMatch && (!da || da.etag !== o.ifMatch)) throw new BlobPreconditionFailedError();
     if (da && !o.allowOverwrite) throw new Error("This blob already exists");
-    blobs.set(p, { text, etag: '"' + ++nr + '"' });
+    blobs.set(p, { text, etag: '"' + ++nr + '"', ttlDays: o.ttlDays });
     return { etag: '"' + nr + '"' };
   }
 };
@@ -188,6 +188,8 @@ test("Alter Code gelöscht: nichts mehr lesbar, vergessenes Gerät behält alles
   assert.equal(await c.SYNC.altenCodeLoeschen(), true, "auf einem zweiten Gerät ist es dann schon erledigt");
   assert.deepEqual(Object.keys(JSON.parse(blobs.get(altePfad).text)).sort(), ["ende", "t"]);
   assert.equal((await anfrage("/api/sync?id=" + alteId)).status, 410);
+  const kopie = blobs.get(altePfad.replace("sync/", "sync/papierkorb/"));
+  assert.deepEqual(Object.keys(JSON.parse(kopie.text).state.srs), ["wolke"]); assert.equal(kopie.ttlDays, 30);
   assert.equal((await frueher(stand("x"))).status, 410, "der alte Code lebt nicht wieder auf");
   b.lerne("b"); await b.SYNC.jetzt();
   assert.equal(b.SYNC.code, ALT); assert.equal(b.karten(), "b"); assert.match(b.SYNC.status.text, /gilt nicht mehr/);

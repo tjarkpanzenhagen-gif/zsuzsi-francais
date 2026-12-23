@@ -163,7 +163,8 @@ läuft von allein:
 3. Zeigen alle Geräte denselben neuen Code: Einstellungen → „Auf all deinen Geräten“ → **Alten Code löschen**.
 
 Erst Schritt 3 schließt die Lücke, denn bis dahin führt der alte Code zum neuen. Ein vergessenes Gerät verliert
-danach nichts, es braucht dann nur den neuen Code. Besteht der Verdacht, dass jemand den alten Code kannte:
+danach nichts, es braucht dann nur den neuen Code. Der gelöschte Stand liegt noch 30 Tage im Blob-Speicher unter
+`sync/papierkorb/`, nur über das Vercel-Dashboard erreichbar, und verschwindet dann von selbst. Besteht der Verdacht, dass jemand den alten Code kannte:
 auf einem Gerät „Dieses Gerät trennen“, dann „Sichern und Code erstellen“, und die anderen mit dem neuen Code verbinden.
 
 **Einmalige Einrichtung in Vercel** (sonst bleibt alles nur auf dem jeweiligen Gerät):
@@ -175,7 +176,8 @@ auf einem Gerät „Dieses Gerät trennen“, dann „Sichern und Code erstellen
 
 Kostet nichts: Der Hobby-Plan enthält genug Speicher und Zugriffe.
 
-**Anfragen begrenzen** (wichtig, solange es alte Codes gibt): Das geht nur in der Vercel-Firewall, nicht in
+**Anfragen begrenzen** (vor dem Deploy der neuen Codes anlegen: Bis zum Löschen führt ein erratener alter Code
+auch zum neuen): Das geht nur in der Vercel-Firewall, nicht in
 `vercel.json`. Der Hobby-Plan enthält eine solche Regel je Projekt. Vercel → Projekt → **Firewall** → neue Regel:
 Pfad gleich `/api/sync`, Aktion **Rate Limit**, 120 Anfragen in 600 Sekunden je IP. Oder im verknüpften Projekt:
 
