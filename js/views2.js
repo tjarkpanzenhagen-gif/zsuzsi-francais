@@ -1247,13 +1247,19 @@ function geraeteKarte(){
     const wann = SY.status.zeit ? " · zuletzt " + new Date(SY.status.zeit).toLocaleString("de-DE",{ day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" }) : "";
     statusZeile.textContent = (st.ok ? "✓ " : "") + "Status: " + st.text + wann;
   }
+  let gezeigt = "";
   function zeichnen(){
     inhalt.innerHTML = "";
+    gezeigt = SY.code + SY.alterCode;
     if(SY.code){
-      inhalt.appendChild(el("p",{class:"small muted",text:NC.anrede("Dein Fortschritt wird automatisch in der Cloud gesichert, {name}. Mit diesem Code hast du auf iPhone, iPad und Computer denselben Stand – auch nach Browser-Aufräumen geht nichts verloren.")}));
+      inhalt.appendChild(el("p",{class:"small muted",text:NC.anrede("Dein Fortschritt wird automatisch verschlüsselt in der Cloud gesichert, {name}. Mit diesem Code hast du auf iPhone, iPad und Computer denselben Stand – auch nach Browser-Aufräumen geht nichts verloren.")}));
       inhalt.appendChild(el("div",{class:"card flat center"},[
         el("p",{class:"tiny muted",text:"DEIN CODE"}),
         el("p",{class:"fr",style:"font-size:1.25rem; font-weight:700; margin-top:4px; word-break:break-word",text:SY.code})
+      ]));
+      if(SY.alterCode) inhalt.appendChild(el("div",{class:"stack",style:"gap:8px"},[
+        el("p",{class:"small",text:"Neu: ein Code, den niemand erraten kann. Deine anderen Geräte übernehmen ihn von allein, sobald du Zsuzsi dort öffnest. Steht überall derselbe Code, lösch den alten ("+SY.alterCode+"). Bis dahin führt er noch zu deinem Lernstand."}),
+        el("div",{class:"row tight"},[ btn("Alten Code löschen",{cls:"btn sm",onclick:altenCodeFragen}) ])
       ]));
       inhalt.appendChild(el("p",{class:"small",text:"So geht's auf dem iPad: diese Seite öffnen → Einstellungen → „Mit Code verbinden“ → Code eingeben. Oder einfach den Link schicken und dort öffnen."}));
       inhalt.appendChild(el("div",{class:"row tight"},[
@@ -1286,8 +1292,21 @@ function geraeteKarte(){
     }
     zeigeStatus();
   }
+  function altenCodeFragen(){
+    const info = el("p",{class:"small muted"});
+    const ja = btn("Ja, löschen",{cls:"btn danger",onclick:async ()=>{
+      ja.disabled = true; info.textContent = "Einen Moment …";
+      if(await SY.altenCodeLoeschen()){ closeSheet(); zeichnen(); return; }
+      ja.disabled = false; info.textContent = "Das klappt gerade nicht. Der alte Code gilt noch, versuch es später noch einmal.";
+    }});
+    sheet("Alten Code löschen?",[
+      el("p",{class:"small",text:"Steht auf jedem deiner Geräte schon der neue Code? Der alte gilt danach nicht mehr. Ein Gerät, das noch fehlt, behält seinen Fortschritt, braucht dann aber den neuen Code von hier."}),
+      el("div",{class:"row"},[ btn("Abbrechen",{cls:"btn",onclick:closeSheet}), ja ]),
+      info
+    ]);
+  }
   zeichnen();
-  const ab = SY.hoeren((st)=>{ if(!c.isConnected){ ab(); return; } zeigeStatus(st); });
+  const ab = SY.hoeren((st)=>{ if(!c.isConnected){ ab(); return; } if(SY.code + SY.alterCode !== gezeigt) zeichnen(); zeigeStatus(st); });
   return c;
 }
 function alertBox(msg){ sheet("Hinweis", [ el("p",{class:"small",text:msg}), btn("Ok",{cls:"btn primary",onclick:closeSheet}) ]); }

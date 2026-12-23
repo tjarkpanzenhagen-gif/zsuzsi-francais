@@ -67,9 +67,9 @@ js/ui.js          Bausteine, Maskottchen (mit Zsuzsis Sachen), Übungsmotor
 js/zsuzsi-art.js  Zsuzsi als SVG: Kopf, ganze Figur, Fell, Frisuren, Sachen, Orte
 js/futter.js      Napf, Füttern, Extra-Leckerli, Nachholen, Zsuzsis Ecke
 js/garderobe.js   Garderobe & Salon, Lieblings-Looks, Foto
-js/merge.js       zwei Lernstände ohne Verlust zusammenführen (Browser und Server)
-js/sync.js        Abgleich zwischen Geräten per Code
-api/sync.js       Vercel-Funktion: speichert den Stand in einem privaten Vercel-Blob-Speicher
+js/merge.js       zwei Lernstände ohne Verlust zusammenführen (Browser; auf dem Server nur für alte Codes)
+js/sync.js        Abgleich zwischen Geräten per Code: verschlüsseln, zusammenführen, Umzug alter Codes
+api/sync.js       Vercel-Funktion: speichert den verschlüsselten Stand in einem privaten Vercel-Blob-Speicher
 js/woerterbuch.js Nachschlagen in Texten: Grundform, Verbform, Bedeutung, Wort vormerken
 js/korrektur.js   Textkorrektur fürs Schreibtraining (eigene Prüfung und LanguageTool)
 js/views1.js      Start, Üben, Vokabeln, eigene Liste, Grammatik, Konjugation
@@ -79,6 +79,7 @@ js/dev.js         Entwicklermodus
 sw.js             Offline-Speicher und Erinnerungen
 data/*.js         Lerninhalte, je Datei ein `window.X = [...]`
 test/app.test.js  prüft Inhalte und Lernlogik
+test/sync.test.js prüft Codes, Verschlüsselung, Umzug und Zusammenführen gegen die echte Funktion
 ```
 
 Kein Build. Die einzige Abhängigkeit ist `@vercel/blob` für die Abgleich-Funktion. Lokal starten:
@@ -139,11 +140,31 @@ Fehlerprotokoll und **Diagnose kopieren** (zum Einfügen in einen Chat).
 
 ## Abgleich zwischen Geräten (iPhone, iPad, Computer)
 
-Nach der Einstufung legt die App automatisch einen Code an (z. B. `soleil-chat-pomme-123`)
+Nach der Einstufung legt die App automatisch einen Code an (z. B. `lusab-babad-gutih-tugad-mudof`)
 und sichert den Stand in der Cloud. Auf einem weiteren Gerät: Einstellungen →
 „Auf all deinen Geräten“ → „Mit Code verbinden“ – oder den Link aus „Link schicken“ öffnen.
 Beim Abgleich wird nie etwas überschrieben: Vokabeln, Lerntage, Leckerli, Texte und
 Grammatik beider Geräte werden zusammengeführt (`js/merge.js`).
+
+**Schutz:** Ein Code hat 80 Bit Zufall und lässt sich nicht durchprobieren. Aus ihm entstehen auf dem
+Gerät per HKDF zwei getrennte Werte: die Kennung, unter der der Stand liegt, und der Schlüssel, mit dem er
+verschlüsselt wird (AES-GCM). Der Server bekommt nur die Kennung und kann nichts lesen. Deshalb führt das
+Gerät die Stände zusammen; der Server schreibt nur, wenn die mitgeschickte ETag noch stimmt, sonst schickt
+er den neueren Stand zurück und das Gerät versucht es damit noch einmal. Wer den Code hat, hat den Lernstand.
+Sind alle Geräte und der Code weg, ist auch die Sicherung nicht mehr zu öffnen.
+
+**Alte Codes** (`soleil-chat-pomme-123`) hatten nur rund 28 Bit, und ihr Stand liegt unverschlüsselt. Der Umzug
+läuft von allein:
+
+1. Das erste Gerät mit der neuen Fassung übernimmt den alten Stand, hinterlegt beim alten Code einen neuen und
+   sichert ab dann verschlüsselt.
+2. Jedes weitere Gerät findet beim nächsten Start den neuen Code und bringt seinen Fortschritt mit. Bis dahin
+   kann es unter dem alten Code weiter sichern, sieht aber noch nicht, was die anderen inzwischen gelernt haben.
+3. Zeigen alle Geräte denselben neuen Code: Einstellungen → „Auf all deinen Geräten“ → **Alten Code löschen**.
+
+Erst Schritt 3 schließt die Lücke, denn bis dahin führt der alte Code zum neuen. Ein vergessenes Gerät verliert
+danach nichts, es braucht dann nur den neuen Code. Besteht der Verdacht, dass jemand den alten Code kannte:
+auf einem Gerät „Dieses Gerät trennen“, dann „Sichern und Code erstellen“, und die anderen mit dem neuen Code verbinden.
 
 **Einmalige Einrichtung in Vercel** (sonst bleibt alles nur auf dem jeweiligen Gerät):
 
@@ -153,3 +174,15 @@ Grammatik beider Geräte werden zusammengeführt (`js/merge.js`).
 4. **Deployments** → beim obersten Eintrag „…“ → **Redeploy**
 
 Kostet nichts: Der Hobby-Plan enthält genug Speicher und Zugriffe.
+
+**Anfragen begrenzen** (wichtig, solange es alte Codes gibt): Das geht nur in der Vercel-Firewall, nicht in
+`vercel.json`. Der Hobby-Plan enthält eine solche Regel je Projekt. Vercel → Projekt → **Firewall** → neue Regel:
+Pfad gleich `/api/sync`, Aktion **Rate Limit**, 120 Anfragen in 600 Sekunden je IP. Oder im verknüpften Projekt:
+
+```bash
+vercel firewall rules add "Abgleich begrenzen" --condition '{"type":"path","op":"eq","value":"/api/sync"}' --action rate_limit --rate-limit-window 600 --rate-limit-requests 120 --rate-limit-keys ip --yes
+vercel firewall publish
+```
+
+Normaler Betrieb bleibt weit darunter (ein Gerät sichert beim Lernen etwa alle 90 Sekunden). Wird die Grenze
+doch erreicht, wartet die App und holt den Abgleich nach.
